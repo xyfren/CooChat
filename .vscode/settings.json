@@ -1,0 +1,11 @@
+{
+    "terminal.integrated.showExitAlert": true,
+    "terminal.integrated.enableVisualBell": true,
+    "cmake.sourceDirectory": "${workspaceFolder}",
+    "cmake.useCMakePresets": "always",
+    "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
+    "cmake.configureOnOpen": true,
+    "cmake.debugConfig": {
+        "cwd": "${workspaceFolder}"
+    }
+}

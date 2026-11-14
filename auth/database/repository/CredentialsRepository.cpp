@@ -1,21 +1,24 @@
-#include "CredentialsDao.hpp"
+#include "CredentialsRepository.hpp"
+#include "common/database/transaction/PqTransaction.hpp"
 
 #include <pqxx/pqxx>
 
 namespace Coo {
 
-void CredentialsDao::insertCredentials(
-    pqxx::transaction_base& transaction, UserId userId, std::string_view passwordHash) const
+void CredentialsRepository::insertCredentials(
+    Common::ITransaction& transaction, UserId userId, std::string_view passwordHash) const
 {
-    transaction.exec(R"(
+    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
+    native.exec(R"(
         INSERT INTO public.auth_credentials (user_id, password_hash) VALUES ($1, $2)
     )", pqxx::params{userId, passwordHash});
 }
 
-std::optional<Credentials> CredentialsDao::findByUsername(
-    pqxx::transaction_base& transaction, std::string_view username) const
+std::optional<Credentials> CredentialsRepository::findByUsername(
+    Common::ITransaction& transaction, std::string_view username) const
 {
-    const auto result = transaction.exec(R"(
+    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
+    const auto result = native.exec(R"(
         SELECT credentials.user_id, credentials.password_hash
         FROM public.auth_credentials AS credentials
         JOIN public.users AS users ON users.id = credentials.user_id

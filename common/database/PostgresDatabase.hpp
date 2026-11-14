@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace coochat::postgresql {
+namespace Coo {
 
 class PostgresDatabase {
 public:
@@ -26,4 +26,4 @@ private:
     std::mutex poolMutex_;
 };
 
-} // namespace coochat::postgresql
+} // namespace Coo

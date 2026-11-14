@@ -1,22 +1,20 @@
 #include "HealthController.hpp"
+#include "common/presentation/dtos/HealthResponseDto.hpp"
 
 #include <drogon/HttpResponse.h>
 #include <glaze/glaze.hpp>
 
 #include <functional>
-#include <string_view>
 #include <utility>
 
-struct HealthResponse {
-    std::string_view status;
-};
+namespace Coo {
 
 static void handleHealthRequest(
     const drogon::HttpRequestPtr&,
     std::function<void(const drogon::HttpResponsePtr&)>&& respond)
 {
     auto response = drogon::HttpResponse::newHttpResponse();
-    auto body = glz::write_json(HealthResponse{"ok"});
+    auto body = glz::write_json(HealthResponseDto{"ok"});
     if (!body) {
         response->setStatusCode(drogon::k500InternalServerError);
         respond(response);
@@ -32,3 +30,5 @@ void registerHealthEndpoint(drogon::HttpAppFramework& app)
 {
     app.registerHandler(healthPath, &handleHealthRequest, {drogon::Get});
 }
+
+} // namespace Coo

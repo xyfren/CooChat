@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace coochat::postgresql {
+namespace Coo {
 
 PostgresDatabase::PostgresDatabase(std::string connectionString, std::size_t poolSize)
     : connectionString_(std::move(connectionString))
@@ -42,4 +42,4 @@ PostgresDatabase::Connection PostgresDatabase::getConnection()
     return temporary;
 }
 
-} // namespace coochat::postgresql
+} // namespace Coo

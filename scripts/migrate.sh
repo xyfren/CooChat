@@ -8,7 +8,7 @@ declare -A migrations=()
 shopt -s nullglob
 
 for module in "${modules[@]}"; do
-    for file in "$module/postgres"/[0-9]*.sql; do
+    for file in "$module/database/migration"/[0-9]*.sql; do
         filename=${file##*/}
         if [[ ! $filename =~ ^0*([1-9][0-9]*)_[a-zA-Z0-9_-]+\.sql$ ]]; then
             printf 'Invalid migration filename: %s\n' "$file" >&2

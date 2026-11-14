@@ -2,6 +2,7 @@
 drogon/1.9.14
 glaze/8.0.0
 libpqxx/8.0.1
+libsodium/1.0.22
 
 [options]
 drogon/*:with_postgres=False

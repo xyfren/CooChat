@@ -34,7 +34,7 @@ CREATE TABLE public.chats (
     )
 );
 
-CREATE TABLE public.chat_members (
+CREATE TABLE public.members (
     chat_id BIGINT NOT NULL REFERENCES public.chats (id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES public.users (id),
     role public.chat_member_role NOT NULL DEFAULT 'member',
@@ -42,7 +42,7 @@ CREATE TABLE public.chat_members (
     PRIMARY KEY (chat_id, user_id)
 );
 
-CREATE INDEX chat_members_by_user ON public.chat_members (user_id, chat_id);
+CREATE INDEX members_by_user ON public.members (user_id, chat_id);
 
 CREATE TABLE public.messages (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -10,7 +10,7 @@ void CredentialsRepository::insertCredentials(
 {
     auto& native = dynamic_cast<PqTransaction&>(transaction).native();
     native.exec(R"(
-        INSERT INTO public.auth_credentials (user_id, password_hash) VALUES ($1, $2)
+        INSERT INTO public.credentials (user_id, password_hash) VALUES ($1, $2)
     )", pqxx::params{userId, passwordHash});
 }
 
@@ -20,7 +20,7 @@ std::optional<Credentials> CredentialsRepository::findByUsername(
     auto& native = dynamic_cast<PqTransaction&>(transaction).native();
     const auto result = native.exec(R"(
         SELECT credentials.user_id, credentials.password_hash
-        FROM public.auth_credentials AS credentials
+        FROM public.credentials
         JOIN public.users AS users ON users.id = credentials.user_id
         WHERE lower(users.username COLLATE "C") = lower($1 COLLATE "C")
     )", pqxx::params{username});

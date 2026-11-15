@@ -6,12 +6,10 @@
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
 #include "common/presentation/dtos/Dto.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
-#include "common/presentation/middlewares/RequestFilter.hpp"
 #include "common/presentation/middlewares/SessionAuthFilter.hpp"
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
+#include "common/presentation/utils/RunUseCase.hpp"
 
-#include <exception>
-#include <type_traits>
 #include <utility>
 
 namespace drogon {
@@ -32,12 +30,14 @@ Coo::LoginRequest fromRequest(const HttpRequest& request)
 
 namespace Coo {
 
-static drogon::HttpResponsePtr authSuccess(Session session)
+static constexpr Common::UseCaseQueueOptions authQueueOptions{64, Common::Error::AuthBusy};
+
+static drogon::HttpResponsePtr sessionResponse(Session session)
 {
     return Common::jsonResponse(drogon::k200OK, AuthSuccessResponseDto{SessionResponseDto{std::move(session.sessionToken)}});
 }
 
-static drogon::HttpResponsePtr authSuccess()
+static drogon::HttpResponsePtr logoutResponse()
 {
     return Common::httpResponse(drogon::k204NoContent);
 }
@@ -48,45 +48,6 @@ AuthController::AuthController(const RegisterUserUseCase& registerUser, const Lo
 {
 }
 
-void AuthController::initPathRouting()
-{
-    const auto& requestFilter = Common::RequestFilter::classTypeName();
-    const auto& sessionAuthFilter = Common::SessionAuthFilter::classTypeName();
-
-    ADD_METHOD_TO(AuthController::registerUser, registerPath, drogon::Post, drogon::Options, requestFilter);
-    ADD_METHOD_TO(AuthController::login, loginPath, drogon::Post, drogon::Options, requestFilter);
-    ADD_METHOD_TO(AuthController::logout, "/api/v1/auth/logout", drogon::Post, drogon::Options,
-                  requestFilter, sessionAuthFilter);
-}
-
-template<class UseCase, class Input>
-void AuthController::runOnWorker(const drogon::HttpRequestPtr& request, Respond&& respond,
-                                 const UseCase& useCase, Input input)
-{
-    if (workers_.getTaskCount() >= 64) {
-        respond(Common::httpErrorResponse(*request, Common::Error::AuthBusy));
-        return;
-    }
-
-    workers_.runTaskInQueue([request, respond = std::move(respond), &useCase, input = std::move(input)] {
-        drogon::HttpResponsePtr response;
-        try {
-            auto result = useCase(input);
-            if (!result) {
-                response = Common::httpErrorResponse(*request, result.error());
-            } else if constexpr (std::is_void_v<typename decltype(result)::value_type>) {
-                response = authSuccess();
-            } else {
-                response = authSuccess(std::move(*result));
-            }
-        } catch (const std::exception&) {
-            LOG_ERROR << "Не получилось обработать запрос аутентификации";
-            response = Common::httpErrorResponse(*request, Common::Error::InternalServerError);
-        }
-        respond(response);
-    });
-}
-
 void AuthController::registerUser(const drogon::HttpRequestPtr& request, Respond&& respond,
                                   RegisterRequest&& body)
 {
@@ -95,7 +56,8 @@ void AuthController::registerUser(const drogon::HttpRequestPtr& request, Respond
         return;
     }
 
-    runOnWorker(request, std::move(respond), registerUser_, std::move(*body));
+    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
+                       registerUser_, std::move(*body), sessionResponse);
 }
 
 void AuthController::login(const drogon::HttpRequestPtr& request, Respond&& respond, LoginRequest&& body)
@@ -105,7 +67,8 @@ void AuthController::login(const drogon::HttpRequestPtr& request, Respond&& resp
         return;
     }
 
-    runOnWorker(request, std::move(respond), login_, std::move(*body));
+    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
+                       login_, std::move(*body), sessionResponse);
 }
 
 void AuthController::logout(const drogon::HttpRequestPtr& request, Respond&& respond)
@@ -116,7 +79,8 @@ void AuthController::logout(const drogon::HttpRequestPtr& request, Respond&& res
         return;
     }
 
-    runOnWorker(request, std::move(respond), logout_, session->token);
+    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
+                       logout_, session->token, logoutResponse);
 }
 
 } // конец Coo

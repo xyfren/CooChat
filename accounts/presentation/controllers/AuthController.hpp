@@ -2,6 +2,8 @@
 
 #include "accounts/application/dtos/AuthRequestDto.hpp"
 #include "common/Error.hpp"
+#include "common/presentation/middlewares/RequestFilter.hpp"
+#include "common/presentation/middlewares/SessionAuthFilter.hpp"
 
 #include <drogon/HttpController.h>
 #include <trantor/utils/ConcurrentTaskQueue.h>
@@ -40,7 +42,15 @@ public:
     AuthController(const RegisterUserUseCase& registerUser, const LoginUseCase& login,
                    const LogoutUseCase& logout, trantor::ConcurrentTaskQueue& workers);
 
-    static void initPathRouting();
+    METHOD_LIST_BEGIN
+        const auto& requestFilter = Common::RequestFilter::classTypeName();
+        const auto& sessionAuthFilter = Common::SessionAuthFilter::classTypeName();
+
+        ADD_METHOD_TO(AuthController::registerUser, registerPath, drogon::Post, drogon::Options, requestFilter);
+        ADD_METHOD_TO(AuthController::login, loginPath, drogon::Post, drogon::Options, requestFilter);
+        ADD_METHOD_TO(AuthController::logout, "/api/v1/auth/logout", drogon::Post, drogon::Options,
+                      requestFilter, sessionAuthFilter);
+    METHOD_LIST_END
 
     using Respond = std::function<void(const drogon::HttpResponsePtr&)>;
 
@@ -49,10 +59,6 @@ public:
     void logout(const drogon::HttpRequestPtr& request, Respond&& respond);
 
 private:
-    template<class UseCase, class Input>
-    void runOnWorker(const drogon::HttpRequestPtr& request, Respond&& respond,
-                     const UseCase& useCase, Input input);
-
     const RegisterUserUseCase& registerUser_;
     const LoginUseCase& login_;
     const LogoutUseCase& logout_;

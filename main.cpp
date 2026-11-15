@@ -21,9 +21,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <string>
-#include <string_view>
 
 namespace Coo {
 
@@ -32,13 +32,12 @@ static int run() try
     constexpr auto listenAddress = "127.0.0.1";
     constexpr std::uint16_t listenPort = 8080;
 
-    const auto* databaseUrl = std::getenv("COOCHAT_DATABASE_URL");
-    if (!databaseUrl || std::string_view(databaseUrl).find_first_not_of(" \t\r\n\f\v") == std::string_view::npos) {
-        LOG_ERROR << "Укажи настройки подключения к PostgreSQL в COOCHAT_DATABASE_URL";
-        return EXIT_FAILURE;
+    auto& app = drogon::app();
+    if (std::filesystem::exists("config.json")) {
+        app.loadConfigFile("config.json");
     }
 
-    PostgresDatabase database(databaseUrl, 2);
+    PostgresDatabase database(app.getCustomConfig()["database_url"].asString(), 2);
     PqTransactionManager txManager(database);
     const UsersRepository usersRepository;
     const CredentialsRepository credentials;
@@ -50,7 +49,6 @@ static int run() try
     const AccountsFacade accountsFacade(authService);
     trantor::ConcurrentTaskQueue authWorkers(2, "auth");
 
-    auto& app = drogon::app();
     auto requestFilter = std::make_shared<Common::RequestFilter>(
         app.getLoop(), Common::RequestFilter::RouteLimits{
             {AuthController::registerPath, 3},
@@ -71,13 +69,13 @@ static int run() try
         const std::string baseUrl = std::string("http://") + listenAddress + ":" + std::to_string(listenPort);
         LOG_INFO << "CooChat слушает " << baseUrl
                  << " (потоков ввода-вывода — " << app.getThreadNum() << ')';
-        LOG_INFO << "Проверить, жив ли сервер, можно на " << baseUrl << healthPath;
+        LOG_INFO << "Проверка состояния доступна по адресу " << baseUrl << healthPath;
     });
     app.run();
     authWorkers.stop();
     return EXIT_SUCCESS;
 } catch (const pqxx::broken_connection&) {
-    LOG_ERROR << "Не получилось подключиться к PostgreSQL, проверь COOCHAT_DATABASE_URL";
+    LOG_ERROR << "Не получилось подключиться к PostgreSQL";
     return EXIT_FAILURE;
 } catch (const std::exception&) {
     LOG_ERROR << "Не получилось запустить CooChat";

@@ -1,4 +1,4 @@
-#include "SessionAuthFilter.hpp"
+#include "AuthFilter.hpp"
 
 #include "accounts/IAccountsFacade.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
@@ -37,18 +37,18 @@ std::string_view bearerToken(const drogon::HttpRequest& request)
 
 } // конец безымянного пространства имён
 
-SessionAuthFilter::SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts)
+AuthFilter::AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts)
     : workers_(workers), accounts_(accounts)
 {
 }
 
-const std::optional<AuthenticatedSession>& SessionAuthFilter::session(const drogon::HttpRequest& request)
+const std::optional<AuthenticatedSession>& AuthFilter::session(const drogon::HttpRequest& request)
 {
     return request.attributes()->get<std::optional<AuthenticatedSession>>(sessionKey);
 }
 
-void SessionAuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
-                                 drogon::FilterChainCallback&& next)
+void AuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
+                          drogon::FilterChainCallback&& next)
 {
     if (request->method() == drogon::Options) {
         next();

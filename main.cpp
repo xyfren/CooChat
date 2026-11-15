@@ -10,8 +10,8 @@
 #include "common/database/PostgresDatabase.hpp"
 #include "common/database/transaction/PqTransactionManager.hpp"
 #include "common/presentation/controllers/HealthController.hpp"
+#include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/middlewares/RequestFilter.hpp"
-#include "common/presentation/middlewares/SessionAuthFilter.hpp"
 
 #include <drogon/HttpAppFramework.h>
 #include <pqxx/except>
@@ -54,13 +54,13 @@ static int run() try
             {AuthController::registerPath, 3},
             {AuthController::loginPath, 10},
         });
-    auto sessionAuthFilter = std::make_shared<Common::SessionAuthFilter>(
+    auto authFilter = std::make_shared<Common::AuthFilter>(
         authWorkers, accountsFacade);
     auto authController = std::make_shared<AuthController>(
         registerUser, login, logout, authWorkers);
 
     app.registerFilter(requestFilter);
-    app.registerFilter(sessionAuthFilter);
+    app.registerFilter(authFilter);
     app.registerController(authController);
 
     registerHealthEndpoint(app);

@@ -2,8 +2,8 @@
 
 #include "accounts/application/dtos/AuthRequestDto.hpp"
 #include "common/Error.hpp"
+#include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/middlewares/RequestFilter.hpp"
-#include "common/presentation/middlewares/SessionAuthFilter.hpp"
 
 #include <drogon/HttpController.h>
 #include <trantor/utils/ConcurrentTaskQueue.h>
@@ -44,12 +44,12 @@ public:
 
     METHOD_LIST_BEGIN
         const auto& requestFilter = Common::RequestFilter::classTypeName();
-        const auto& sessionAuthFilter = Common::SessionAuthFilter::classTypeName();
+        const auto& authFilter = Common::AuthFilter::classTypeName();
 
         ADD_METHOD_TO(AuthController::registerUser, registerPath, drogon::Post, drogon::Options, requestFilter);
         ADD_METHOD_TO(AuthController::login, loginPath, drogon::Post, drogon::Options, requestFilter);
         ADD_METHOD_TO(AuthController::logout, "/api/v1/auth/logout", drogon::Post, drogon::Options,
-                      requestFilter, sessionAuthFilter);
+                      requestFilter, authFilter);
     METHOD_LIST_END
 
     using Respond = std::function<void(const drogon::HttpResponsePtr&)>;

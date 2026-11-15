@@ -2,25 +2,22 @@
 
 #include "common/presentation/error/HttpErrorResponse.hpp"
 
+#include <boost/uuid/uuid_io.hpp>
+
 #include <chrono>
 #include <string_view>
 #include <utility>
 
 namespace Coo::Common {
 
-static bool validRequestId(std::string_view id)
+static bool validRequestId(std::string_view id) noexcept
 {
-    if (id.size() != 36 || id[14] != '4' || std::string_view("89aAbB").find(id[19]) == std::string_view::npos) {
-        return false;
-    }
-    for (std::size_t index = 0; index < id.size(); ++index) {
-        const bool separator = index == 8 || index == 13 || index == 18 || index == 23;
-        const auto validCharacters = separator ? std::string_view("-") : std::string_view("0123456789abcdefABCDEF");
-        if (validCharacters.find(id[index]) == std::string_view::npos) {
-            return false;
-        }
-    }
-    return true;
+    boost::uuids::uuid uuid;
+    const auto* end = id.data() + id.size();
+    const auto parsed = boost::uuids::from_chars(id.data(), end, uuid);
+    return parsed && parsed.ptr == end &&
+           uuid.variant() == boost::uuids::uuid::variant_rfc_4122 &&
+           uuid.version() == boost::uuids::uuid::version_random_number_based;
 }
 
 RequestFilter::RequestFilter(trantor::EventLoop* loop, RouteLimits routeLimits)
@@ -34,8 +31,7 @@ bool RequestFilter::allow(const drogon::HttpRequest& request, std::size_t capaci
     bool allowed = false;
     limits_.modify(key, [&](drogon::RateLimiterPtr& limiter) {
         if (!limiter) {
-            limiter = drogon::RateLimiter::newRateLimiter(drogon::RateLimiterType::kTokenBucket,
-                                                         capacity, std::chrono::minutes(1));
+            limiter = drogon::RateLimiter::newRateLimiter(drogon::RateLimiterType::kTokenBucket, capacity, std::chrono::minutes(1));
         }
         allowed = limiter->isAllowed();
     }, 120);

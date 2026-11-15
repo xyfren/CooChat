@@ -21,9 +21,9 @@ struct AuthenticatedSession {
     std::string token;
 };
 
-class SessionAuthFilter final : public drogon::HttpFilter<SessionAuthFilter, false> {
+class AuthFilter final : public drogon::HttpFilter<AuthFilter, false> {
 public:
-    SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts);
+    AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts);
 
     void doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
                   drogon::FilterChainCallback&& next) override;

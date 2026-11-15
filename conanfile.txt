@@ -1,9 +1,12 @@
 [requires]
+boost/1.91.0
 drogon/1.9.14
 glaze/8.0.0
 libsodium/1.0.22
 
 [options]
+boost/*:header_only=True
+drogon/*:with_boost=False
 drogon/*:with_postgres=True
 
 [generators]

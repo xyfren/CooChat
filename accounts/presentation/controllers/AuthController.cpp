@@ -6,7 +6,7 @@
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
 #include "common/presentation/dtos/Dto.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
-#include "common/presentation/middlewares/SessionAuthFilter.hpp"
+#include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
 #include "common/presentation/utils/RunUseCase.hpp"
 
@@ -73,7 +73,7 @@ void AuthController::login(const drogon::HttpRequestPtr& request, Respond&& resp
 
 void AuthController::logout(const drogon::HttpRequestPtr& request, Respond&& respond)
 {
-    const auto& session = Common::SessionAuthFilter::session(*request);
+    const auto& session = Common::AuthFilter::session(*request);
     if (!session) {
         respond(Common::httpErrorResponse(*request, Common::Error::InvalidSession));
         return;

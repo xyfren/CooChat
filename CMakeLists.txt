@@ -12,12 +12,11 @@ find_package(libsodium CONFIG REQUIRED)
 
 add_subdirectory(common)
 add_subdirectory(common/database)
-add_subdirectory(users)
-add_subdirectory(auth)
+add_subdirectory(accounts)
 
 add_executable(coochat
     main.cpp
-    auth/presentation/controllers/AuthController.cpp
+    accounts/presentation/controllers/AuthController.cpp
     common/presentation/controllers/HealthController.cpp
     common/presentation/error/HttpErrorResponse.cpp
     common/presentation/middlewares/RequestFilter.cpp
@@ -25,7 +24,7 @@ add_executable(coochat
 )
 
 target_link_libraries(coochat PRIVATE
-    coochat_auth
+    coochat_accounts
     coochat_postgresql
     Drogon::Drogon
     glaze::glaze

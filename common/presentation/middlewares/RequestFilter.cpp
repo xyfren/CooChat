@@ -67,4 +67,4 @@ void RequestFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::Filt
     next();
 }
 
-} // namespace Coo::Common
+} // конец Coo::Common

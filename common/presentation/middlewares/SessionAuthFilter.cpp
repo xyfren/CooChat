@@ -1,11 +1,14 @@
 #include "SessionAuthFilter.hpp"
 
+#include "accounts/IAccountsFacade.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
 
 #include <trantor/utils/Logger.h>
 
 #include <algorithm>
 #include <exception>
+#include <expected>
+#include <string_view>
 #include <utility>
 
 namespace Coo::Common {
@@ -32,10 +35,10 @@ std::string_view bearerToken(const drogon::HttpRequest& request)
     return header.substr(start);
 }
 
-} // namespace
+} // конец безымянного пространства имён
 
-SessionAuthFilter::SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, VerifySession verifySession)
-    : workers_(workers), verifySession_(std::move(verifySession))
+SessionAuthFilter::SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts)
+    : workers_(workers), accounts_(accounts)
 {
 }
 
@@ -66,13 +69,13 @@ void SessionAuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::
                              reject = std::move(reject), next = std::move(next)]() mutable {
         std::expected<UserId, Error> result;
         try {
-            result = verifySession_(token);
+            result = accounts_.verifySession(token);
             if (result) {
                 request->attributes()->insert(
                     sessionKey, std::optional{AuthenticatedSession{*result, std::move(token)}});
             }
         } catch (const std::exception&) {
-            LOG_ERROR << "Session verification failed";
+            LOG_ERROR << "Не получилось проверить сессию";
             result = std::unexpected(Error::InternalServerError);
         }
 
@@ -84,4 +87,4 @@ void SessionAuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::
     });
 }
 
-} // namespace Coo::Common
+} // конец Coo::Common

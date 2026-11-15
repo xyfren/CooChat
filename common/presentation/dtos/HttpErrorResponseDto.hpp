@@ -13,4 +13,4 @@ struct HttpErrorResponseDto {
     HttpErrorDto error;
 };
 
-} // namespace Coo::Common
+} // конец Coo::Common

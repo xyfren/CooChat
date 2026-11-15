@@ -8,4 +8,4 @@ struct HealthResponseDto {
     std::string_view status;
 };
 
-} // namespace Coo
+} // конец Coo

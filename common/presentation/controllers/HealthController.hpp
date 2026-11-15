@@ -8,4 +8,4 @@ inline constexpr char healthPath[] = "/healthz";
 
 void registerHealthEndpoint(drogon::HttpAppFramework& app);
 
-} // namespace Coo
+} // конец Coo

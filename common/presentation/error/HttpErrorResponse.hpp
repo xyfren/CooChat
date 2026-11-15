@@ -9,4 +9,4 @@ namespace Coo::Common {
 
 drogon::HttpResponsePtr httpErrorResponse(const drogon::HttpRequest& request, Error error);
 
-} // namespace Coo::Common
+} // конец Coo::Common

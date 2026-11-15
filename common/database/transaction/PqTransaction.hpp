@@ -30,4 +30,4 @@ private:
     std::unique_ptr<pqxx::transaction_base> transaction_;
 };
 
-} // namespace Coo
+} // конец Coo

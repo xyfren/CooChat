@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-modules=(users auth chat)
+modules=(accounts chat)
 declare -A migrations=()
 shopt -s nullglob
 
@@ -11,13 +11,13 @@ for module in "${modules[@]}"; do
     for file in "$module/database/migration"/[0-9]*.sql; do
         filename=${file##*/}
         if [[ ! $filename =~ ^0*([1-9][0-9]*)_[a-zA-Z0-9_-]+\.sql$ ]]; then
-            printf 'Invalid migration filename: %s\n' "$file" >&2
+            printf 'Неправильное имя файла миграции — %s\n' "$file" >&2
             exit 1
         fi
 
         version=${BASH_REMATCH[1]}
         if [[ -v migrations[$version] ]]; then
-            printf 'Duplicate migration version %s: %s and %s\n' \
+            printf 'Версия миграции %s повторяется в %s и %s\n' \
                 "$version" "${migrations[$version]}" "$file" >&2
             exit 1
         fi
@@ -26,7 +26,7 @@ for module in "${modules[@]}"; do
 done
 
 if (( ${#migrations[@]} == 0 )); then
-    printf 'No migrations found.\n'
+    printf 'Миграций нет\n'
     exit 0
 fi
 
@@ -50,13 +50,13 @@ while IFS= read -r version; do
     fi
 
     file=${migrations[$version]}
-    printf 'Pending migration: %s\n' "$file"
+    printf 'Нужно применить миграцию %s\n' "$file"
     pending+=(--file="$file"
         --command="INSERT INTO public.schema_migrations (version) VALUES ($version)")
 done <<< "$versions"
 
 if (( ${#pending[@]} == 0 )); then
-    printf 'Database is up to date.\n'
+    printf 'Все миграции уже применены\n'
     exit 0
 fi
 

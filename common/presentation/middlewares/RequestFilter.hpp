@@ -27,4 +27,4 @@ private:
     drogon::CacheMap<std::string, drogon::RateLimiterPtr> limits_;
 };
 
-} // namespace Coo::Common
+} // конец Coo::Common

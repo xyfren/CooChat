@@ -29,4 +29,4 @@ inline drogon::HttpResponsePtr jsonResponse(drogon::HttpStatusCode status, const
     return response;
 }
 
-} // namespace Coo::Common
+} // конец Coo::Common

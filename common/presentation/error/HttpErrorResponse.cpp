@@ -37,4 +37,4 @@ drogon::HttpResponsePtr httpErrorResponse(const drogon::HttpRequest& request, Er
     return response;
 }
 
-} // namespace Coo::Common
+} // конец Coo::Common

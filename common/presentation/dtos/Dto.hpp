@@ -23,7 +23,7 @@ struct DtoJsonOptions : glz::opts {
     }
 };
 
-} // namespace detail
+} // конец detail
 
 template<class Dto>
 [[nodiscard]] std::expected<Dto, Common::Error> parseDto(std::string_view body)
@@ -44,4 +44,4 @@ template<class Dto>
     return std::unexpected(Common::Error::InvalidFieldType);
 }
 
-} // namespace Coo
+} // конец Coo

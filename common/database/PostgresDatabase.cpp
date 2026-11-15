@@ -36,10 +36,10 @@ PostgresDatabase::Connection PostgresDatabase::getConnection()
         return pooled;
     }
 
-    // Временное подключение закрывается при возврате и не увеличивает пул.
+    // Временное подключение при освобождении просто закрываем
     Connection temporary(nullptr, [](pqxx::connection* connection) { delete connection; });
     temporary.reset(new pqxx::connection(connectionString_));
     return temporary;
 }
 
-} // namespace Coo
+} // конец Coo

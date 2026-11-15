@@ -1,16 +1,18 @@
 #pragma once
 
-#include "common/Error.hpp"
-#include "users/domain/models/UserId.hpp"
+#include "common/UserId.hpp"
 
 #include <drogon/HttpFilter.h>
 #include <trantor/utils/ConcurrentTaskQueue.h>
 
-#include <expected>
-#include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
+
+namespace Coo {
+
+class IAccountsFacade;
+
+} // конец Coo
 
 namespace Coo::Common {
 
@@ -21,9 +23,7 @@ struct AuthenticatedSession {
 
 class SessionAuthFilter final : public drogon::HttpFilter<SessionAuthFilter, false> {
 public:
-    using VerifySession = std::function<std::expected<UserId, Error>(std::string_view)>;
-
-    SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, VerifySession verifySession);
+    SessionAuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts);
 
     void doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
                   drogon::FilterChainCallback&& next) override;
@@ -33,7 +33,7 @@ public:
 
 private:
     trantor::ConcurrentTaskQueue& workers_;
-    const VerifySession verifySession_;
+    const IAccountsFacade& accounts_;
 };
 
-} // namespace Coo::Common
+} // конец Coo::Common

@@ -64,4 +64,4 @@ ErrorMessage describeError(Error error, std::string_view acceptLanguage)
     return {translation.type, translation.en};
 }
 
-} // namespace Coo::Common
+} // конец Coo::Common

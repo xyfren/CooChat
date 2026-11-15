@@ -17,7 +17,7 @@ public:
 
     explicit PostgresDatabase(std::string connectionString, std::size_t poolSize = 10);
 
-    // Подключение нужно вернуть до уничтожения пула.
+    // Верни подключение, пока пул ещё жив
     [[nodiscard]] Connection getConnection();
 
 private:
@@ -26,4 +26,4 @@ private:
     std::mutex poolMutex_;
 };
 
-} // namespace Coo
+} // конец Coo

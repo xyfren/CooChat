@@ -1,0 +1,9 @@
+add_library(coochat_accounts STATIC
+    database/repository/CredentialsRepository.cpp
+    database/repository/SessionRepository.cpp
+    database/repository/UsersRepository.cpp
+)
+target_include_directories(coochat_accounts PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(coochat_accounts PUBLIC
+    Common glaze::glaze libsodium::libsodium
+    PRIVATE coochat_postgresql)

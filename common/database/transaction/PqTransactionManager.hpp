@@ -18,4 +18,4 @@ private:
     PostgresDatabase& database_;
 };
 
-} // namespace Coo
+} // конец Coo

@@ -19,4 +19,4 @@ public:
         TransactionMode mode = TransactionMode::ReadWrite) = 0;
 };
 
-} // namespace Coo::Common
+} // конец Coo::Common

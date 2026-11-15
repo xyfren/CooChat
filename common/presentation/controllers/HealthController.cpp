@@ -31,4 +31,4 @@ void registerHealthEndpoint(drogon::HttpAppFramework& app)
     app.registerHandler(healthPath, &handleHealthRequest, {drogon::Get});
 }
 
-} // namespace Coo
+} // конец Coo

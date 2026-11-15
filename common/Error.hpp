@@ -31,4 +31,4 @@ struct ErrorMessage {
 
 [[nodiscard]] ErrorMessage describeError(Error error, std::string_view acceptLanguage);
 
-} // namespace Coo::Common
+} // конец Coo::Common

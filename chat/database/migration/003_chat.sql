@@ -56,7 +56,7 @@ CREATE TABLE public.messages (
     deleted_at TIMESTAMPTZ,
 
     CONSTRAINT messages_sender_retry_unique UNIQUE (sender_id, idempotency_key),
-    -- This constraint also indexes history by chat_id and id.
+    -- Этот UNIQUE заодно создаёт индекс по chat_id и id для истории чата
     CONSTRAINT messages_chat_and_id_unique UNIQUE (chat_id, id),
     CONSTRAINT messages_reply_in_same_chat
         FOREIGN KEY (chat_id, reply_to_message_id) REFERENCES public.messages (chat_id, id)

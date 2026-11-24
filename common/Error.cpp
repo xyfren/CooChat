@@ -1,5 +1,9 @@
 #include "Error.hpp"
 
+#include "Consts.hpp"
+
+#include <string>
+
 namespace Coo::Common {
 
 struct ErrorTranslation {
@@ -58,6 +62,16 @@ static ErrorTranslation errorTranslation(Error error)
             return {"RATE_LIMITED", "Too many requests", "Слишком много запросов"};
         case AuthBusy:
             return {"SERVICE_UNAVAILABLE", "Authentication is busy", "Сервис авторизации перегружен"};
+        case UserNotFound:
+            return {"USER_NOT_FOUND", "User not found", "Пользователь не найден"};
+        case ResourceNotFound:
+            return {"RESOURSE_NOT_FOUND", "Resource not found", "Ресурс не найден"};
+        case TextMessageSizeLimitExceeded: {
+            static const auto limit = std::to_string(Consts::maxTextMessageSizeBytes);
+            static const auto en = "Text message must not exceed " + limit + " UTF-8 bytes";
+            static const auto ru = "Текст сообщения не должен превышать " + limit + " байт UTF-8";
+            return {"TEXT_MESSAGE_SIZE_LIMIT_EXCEEDED", en, ru};
+        }
         case InternalServerError:
             break;
     }

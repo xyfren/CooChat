@@ -27,6 +27,9 @@ enum class Error {
     RateLimited,
     AuthBusy,
     InternalServerError,
+    UserNotFound,
+    ResourceNotFound,
+    TextMessageSizeLimitExceeded,
 };
 
 struct ErrorMessage {

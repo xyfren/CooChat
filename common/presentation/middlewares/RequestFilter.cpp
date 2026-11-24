@@ -1,24 +1,12 @@
 #include "RequestFilter.hpp"
 
 #include "common/presentation/error/HttpErrorResponse.hpp"
-
-#include <boost/uuid/uuid_io.hpp>
+#include "common/presentation/utils/RequestId.hpp"
 
 #include <chrono>
-#include <string_view>
 #include <utility>
 
 namespace Coo::Common {
-
-static bool validRequestId(std::string_view id) noexcept
-{
-    boost::uuids::uuid uuid;
-    const auto* end = id.data() + id.size();
-    const auto parsed = boost::uuids::from_chars(id.data(), end, uuid);
-    return parsed && parsed.ptr == end &&
-           uuid.variant() == boost::uuids::uuid::variant_rfc_4122 &&
-           uuid.version() == boost::uuids::uuid::version_random_number_based;
-}
 
 RequestFilter::RequestFilter(trantor::EventLoop* loop, RouteLimits routeLimits)
     : routeLimits_(std::move(routeLimits)), limits_(loop)

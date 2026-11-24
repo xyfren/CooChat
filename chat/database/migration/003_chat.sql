@@ -50,7 +50,7 @@ CREATE TABLE public.messages (
     sender_id BIGINT NOT NULL REFERENCES public.users (id),
     body TEXT NOT NULL CHECK (btrim(body, E' \t\r\n') <> ''),
     reply_to_message_id BIGINT,
-    idempotency_key BIGINT NOT NULL CHECK (idempotency_key > 0),
+    idempotency_key BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     edited_at TIMESTAMPTZ,
     deleted_at TIMESTAMPTZ,

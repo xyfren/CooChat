@@ -50,6 +50,8 @@ CREATE TABLE public.messages (
     sender_id BIGINT NOT NULL REFERENCES public.users (id),
     body TEXT NOT NULL CHECK (btrim(body, E' \t\r\n') <> ''),
     reply_to_message_id BIGINT,
+    forwarded_from_sender_id BIGINT REFERENCES public.users (id),
+    forwarded_from_message_id BIGINT REFERENCES public.messages (id) ON DELETE SET NULL,
     idempotency_key BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     edited_at TIMESTAMPTZ,
@@ -60,9 +62,17 @@ CREATE TABLE public.messages (
     CONSTRAINT messages_chat_and_id_unique UNIQUE (chat_id, id),
     CONSTRAINT messages_reply_in_same_chat
         FOREIGN KEY (chat_id, reply_to_message_id) REFERENCES public.messages (chat_id, id)
-        ON DELETE SET NULL (reply_to_message_id)
+        ON DELETE SET NULL (reply_to_message_id),
+    CONSTRAINT messages_forward_has_sender
+        CHECK (forwarded_from_message_id IS NULL OR forwarded_from_sender_id IS NOT NULL),
+    CONSTRAINT messages_reply_or_forward
+        CHECK (reply_to_message_id IS NULL OR forwarded_from_sender_id IS NULL)
 );
 
 CREATE INDEX messages_by_reply
     ON public.messages (chat_id, reply_to_message_id)
     WHERE reply_to_message_id IS NOT NULL;
+
+CREATE INDEX messages_by_forwarded_source
+    ON public.messages (forwarded_from_message_id)
+    WHERE forwarded_from_message_id IS NOT NULL;

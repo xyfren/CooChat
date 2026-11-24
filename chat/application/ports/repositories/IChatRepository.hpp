@@ -1,6 +1,8 @@
 #pragma once
 
-#include "chat/domain/models/Message.hpp"
+#include "chat/domain/models/Chat.hpp"
+#include "common/TimePoint.hpp"
+#include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"
 
 #include <optional>
@@ -26,7 +28,7 @@ public:
 
     // сохраняет более позднее время активности при параллельных отправках
     virtual void updateActivity(Common::ITransaction& transaction, ChatId chatId,
-                                Message::TimePoint createdAt) const = 0;
+                                TimePoint createdAt) const = 0;
 };
 
 } // конец Coo

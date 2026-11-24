@@ -19,6 +19,7 @@ add_executable(coochat
     main.cpp
     accounts/presentation/controllers/AuthController.cpp
     chat/application/usecases/SendMessageUseCase.cpp
+    chat/database/repository/ChatRepository.cpp
     chat/presentation/websocket/ChatWsGateway.cpp
     chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp

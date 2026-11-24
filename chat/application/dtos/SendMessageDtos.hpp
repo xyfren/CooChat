@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chat/domain/models/Message.hpp"
+#include "common/TimePoint.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -20,7 +21,7 @@ struct SendMessageInput {
 
 struct SendMessageResult {
     MessageId messageId;
-    Message::TimePoint createdAt;
+    TimePoint createdAt;
     ChatId chatId;
     Chat::Type chatType;
 };

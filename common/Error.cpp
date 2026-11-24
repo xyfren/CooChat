@@ -40,8 +40,14 @@ static ErrorTranslation errorTranslation(Error error)
             return {"MISSING_REQUIRED_FIELDS", "Missing required fields", "Отсутствуют обязательные поля"};
         case InvalidFieldType:
             return {"INVALID_FIELD_TYPE", "Invalid field type", "Недопустимый тип поля"};
+        case InvalidFieldValue:
+            return {"INVALID_FIELD_VALUE", "Invalid field value", "Недопустимое значение поля"};
         case InvalidRequestId:
             return {"INVALID_REQUEST_ID", "Missing or invalid X-Request-ID", "Отсутствует или некорректен X-Request-ID"};
+        case InvalidWsRequestId:
+            return {"INVALID_REQUEST_ID", "Invalid request ID", "Некорректный ID запроса"};
+        case UnknownRequestType:
+            return {"UNKNOWN_REQUEST_TYPE", "Unknown request type", "Неизвестная команда"};
         case RequestTooLarge:
             return {"REQUEST_TOO_LARGE", "Request body is too large", "Тело запроса слишком большое"};
         case RateLimited:

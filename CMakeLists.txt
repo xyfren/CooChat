@@ -18,7 +18,11 @@ add_subdirectory(accounts)
 add_executable(coochat
     main.cpp
     accounts/presentation/controllers/AuthController.cpp
+    chat/presentation/websocket/ChatWsGateway.cpp
+    chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp
+    chat/presentation/websocket/WsMessageRouter.cpp
+    chat/presentation/websocket/handlers/SendMessageHandler.cpp
     common/presentation/controllers/HealthController.cpp
     common/presentation/error/HttpErrorResponse.cpp
     common/presentation/middlewares/AuthFilter.cpp

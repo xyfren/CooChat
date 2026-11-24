@@ -48,6 +48,10 @@ static ErrorTranslation errorTranslation(Error error)
             return {"INVALID_REQUEST_ID", "Invalid request ID", "Некорректный ID запроса"};
         case UnknownRequestType:
             return {"UNKNOWN_REQUEST_TYPE", "Unknown request type", "Неизвестная команда"};
+        case MessageTypeNotAllowed:
+            return {"MESSAGE_TYPE_NOT_ALLOWED", "Message type is not allowed", "Этот тип сообщения не поддерживается"};
+        case NotImplemented:
+            return {"NOT_IMPLEMENTED", "Operation is not implemented", "Операция пока не реализована"};
         case RequestTooLarge:
             return {"REQUEST_TOO_LARGE", "Request body is too large", "Тело запроса слишком большое"};
         case RateLimited:

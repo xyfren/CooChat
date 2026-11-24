@@ -21,6 +21,8 @@ enum class Error {
     InvalidRequestId,
     InvalidWsRequestId,
     UnknownRequestType,
+    MessageTypeNotAllowed,
+    NotImplemented,
     RequestTooLarge,
     RateLimited,
     AuthBusy,
@@ -32,6 +34,6 @@ struct ErrorMessage {
     std::string_view text;
 };
 
-[[nodiscard]] ErrorMessage describeError(Error error, std::string_view acceptLanguage);
+ErrorMessage describeError(Error error, std::string_view acceptLanguage);
 
 } // конец Coo::Common

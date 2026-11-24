@@ -7,6 +7,8 @@
 #include "accounts/database/repository/SessionRepository.hpp"
 #include "accounts/database/repository/UsersRepository.hpp"
 #include "accounts/presentation/controllers/AuthController.hpp"
+#include "chat/presentation/websocket/ChatWsGateway.hpp"
+#include "chat/presentation/websocket/ChatWsRoutes.hpp"
 #include "common/database/PostgresDatabase.hpp"
 #include "common/database/transaction/PqTransactionManager.hpp"
 #include "common/presentation/controllers/HealthController.hpp"
@@ -62,6 +64,7 @@ static int run() try
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
     app.registerController(authController);
+    app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter()));
 
     registerHealthEndpoint(app);
     app.addListener(listenAddress, listenPort);

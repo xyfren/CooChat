@@ -48,7 +48,7 @@ static int run() try
     const RegisterUserUseCase registerUser(txManager, usersRepository, credentials, authService);
     const LoginUseCase login(txManager, usersRepository, credentials, authService);
     const LogoutUseCase logout(txManager, sessions, authService);
-    const AccountsFacade accountsFacade(authService);
+    const AccountsFacade accountsFacade(authService, usersRepository);
     trantor::ConcurrentTaskQueue authWorkers(2, "auth");
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(

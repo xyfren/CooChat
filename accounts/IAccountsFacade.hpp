@@ -2,6 +2,7 @@
 
 #include "common/Error.hpp"
 #include "common/UserId.hpp"
+#include "common/adapters/ITransaction.hpp"
 
 #include <expected>
 #include <string_view>
@@ -14,6 +15,8 @@ public:
 
     virtual std::expected<UserId, Common::Error> verifySession(
         std::string_view token) const = 0;
+
+    virtual bool isUserActive(Common::ITransaction& transaction, UserId userId) const = 0;
 };
 
 } // конец Coo

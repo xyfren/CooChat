@@ -10,6 +10,9 @@
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
 #include "common/presentation/utils/RunUseCase.hpp"
 
+#include <drogon/Cookie.h>
+
+#include <string>
 #include <utility>
 
 namespace drogon {
@@ -32,14 +35,32 @@ namespace Coo {
 
 static constexpr Common::UseCaseQueueOptions authQueueOptions{64, Common::Error::AuthBusy};
 
+static drogon::Cookie makeWsSessionCookie(std::string token)
+{
+    drogon::Cookie cookie("coochat_ws_session", std::move(token));
+    cookie.setPath("/ws");
+    cookie.setHttpOnly(true);
+    cookie.setSecure(true);
+    cookie.setSameSite(drogon::Cookie::SameSite::kLax);
+    return cookie;
+}
+
 static drogon::HttpResponsePtr sessionResponse(Session session)
 {
-    return Common::jsonResponse(drogon::k200OK, AuthSuccessResponseDto{SessionResponseDto{std::move(session.sessionToken)}});
+    auto cookie = makeWsSessionCookie(session.sessionToken);
+    auto response = Common::jsonResponse(drogon::k200OK,
+        AuthSuccessResponseDto{SessionResponseDto{std::move(session.sessionToken)}});
+    response->addCookie(std::move(cookie));
+    return response;
 }
 
 static drogon::HttpResponsePtr logoutResponse()
 {
-    return Common::httpResponse(drogon::k204NoContent);
+    auto response = Common::httpResponse(drogon::k204NoContent);
+    auto cookie = makeWsSessionCookie({});
+    cookie.setMaxAge(0);
+    response->addCookie(std::move(cookie));
+    return response;
 }
 
 AuthController::AuthController(const RegisterUserUseCase& registerUser, const LoginUseCase& login,

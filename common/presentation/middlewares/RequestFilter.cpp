@@ -3,6 +3,8 @@
 #include "common/presentation/error/HttpErrorResponse.hpp"
 #include "common/presentation/utils/RequestId.hpp"
 
+#include <boost/uuid/random_generator.hpp>
+
 #include <chrono>
 #include <utility>
 
@@ -34,6 +36,9 @@ void RequestFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::Filt
         return;
     }
 
+    if (request->path() == "/ws" && !request->headers().contains("x-request-id")) {
+        request->addHeader("X-Request-ID", boost::uuids::to_string(boost::uuids::random_generator{}()));
+    }
     if (!validRequestId(request->getHeader("X-Request-ID"))) {
         reject(httpErrorResponse(*request, Error::InvalidRequestId));
         return;

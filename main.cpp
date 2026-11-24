@@ -57,7 +57,7 @@ static int run() try
             {AuthController::loginPath, 10},
         });
     auto authFilter = std::make_shared<Common::AuthFilter>(
-        authWorkers, accountsFacade);
+        authWorkers, accountsFacade, app.getCustomConfig()["web_origin"].asString());
     auto authController = std::make_shared<AuthController>(
         registerUser, login, logout, authWorkers);
 

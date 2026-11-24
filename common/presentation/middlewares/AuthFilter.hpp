@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace Coo {
 
@@ -23,7 +24,7 @@ struct AuthenticatedSession {
 
 class AuthFilter final : public drogon::HttpFilter<AuthFilter, false> {
 public:
-    AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts);
+    AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts, std::string webOrigin);
 
     void doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
                   drogon::FilterChainCallback&& next) override;
@@ -32,8 +33,11 @@ public:
     session(const drogon::HttpRequest& request);
 
 private:
+    std::string_view sessionToken(const drogon::HttpRequest& request) const;
+
     trantor::ConcurrentTaskQueue& workers_;
     const IAccountsFacade& accounts_;
+    const std::string webOrigin_;
 };
 
 } // конец Coo::Common

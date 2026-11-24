@@ -37,9 +37,22 @@ std::string_view bearerToken(const drogon::HttpRequest& request)
 
 } // конец безымянного пространства имён
 
-AuthFilter::AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts)
-    : workers_(workers), accounts_(accounts)
+AuthFilter::AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts, std::string webOrigin)
+    : workers_(workers), accounts_(accounts), webOrigin_(std::move(webOrigin))
 {
+}
+
+std::string_view AuthFilter::sessionToken(const drogon::HttpRequest& request) const
+{
+    if (request.headers().contains("authorization")) {
+        return bearerToken(request);
+    }
+
+    const auto& origin = request.getHeader("Origin");
+    if (request.path() == "/ws" && !origin.empty() && origin != "null" && origin == webOrigin_) {
+        return request.getCookie("coochat_ws_session");
+    }
+    return {};
 }
 
 const std::optional<AuthenticatedSession>& AuthFilter::session(const drogon::HttpRequest& request)
@@ -55,7 +68,7 @@ void AuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::FilterC
         return;
     }
 
-    const auto token = bearerToken(*request);
+    const auto token = sessionToken(*request);
     if (token.empty()) {
         reject(httpErrorResponse(*request, Error::InvalidSession));
         return;

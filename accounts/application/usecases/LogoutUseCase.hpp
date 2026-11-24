@@ -17,7 +17,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::expected<void, Common::Error> operator()(std::string_view token) const
+    std::expected<void, Common::Error> operator()(std::string_view token) const
     {
         const auto digest = authService_.hashToken(token);
         if (!digest) {

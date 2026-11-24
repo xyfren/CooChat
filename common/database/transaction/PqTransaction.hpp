@@ -23,7 +23,7 @@ public:
     void commit() override { transaction_->commit(); }
     void rollback() override { transaction_->abort(); }
 
-    [[nodiscard]] pqxx::transaction_base& native() noexcept { return *transaction_; }
+    pqxx::transaction_base& native() noexcept { return *transaction_; }
 
 private:
     PostgresDatabase::Connection connection_;

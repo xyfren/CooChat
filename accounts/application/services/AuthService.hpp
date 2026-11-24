@@ -34,7 +34,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::optional<Common::Error> validateRegistration(
+    std::optional<Common::Error> validateRegistration(
         const RegisterRequestDto& input, std::string_view displayName) const
     {
         using enum Common::Error;
@@ -72,7 +72,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] std::optional<Common::Error> validateLogin(const LoginRequestDto& input) const
+    std::optional<Common::Error> validateLogin(const LoginRequestDto& input) const
     {
         if (input.password.size() > 127 * 4 || input.username.size() > 31 ||
             input.username.find('\0') != std::string::npos) {
@@ -82,7 +82,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] static std::string hashPassword(std::string_view password)
+    static std::string hashPassword(std::string_view password)
     {
         static const int status = sodium_init();
         if (status < 0) {
@@ -98,7 +98,7 @@ public:
         return hash.data();
     }
 
-    [[nodiscard]] bool verifyPassword(std::string_view password,
+    bool verifyPassword(std::string_view password,
                                       const std::optional<Credentials>& credentials) const
     {
         // Даже если аккаунта нет, запускаем проверку Argon2id, чтобы усложнить
@@ -109,7 +109,7 @@ public:
         return matches && credentials.has_value();
     }
 
-    [[nodiscard]] Session issueSession(Common::ITransaction& transaction, UserId userId) const
+    Session issueSession(Common::ITransaction& transaction, UserId userId) const
     {
         SessionSecret secret{};
         randombytes_buf(secret.data(), secret.size());
@@ -120,7 +120,7 @@ public:
         return Session{token.data()};
     }
 
-    [[nodiscard]] std::optional<SessionDigest> hashToken(std::string_view token) const
+    std::optional<SessionDigest> hashToken(std::string_view token) const
     {
         SessionSecret secret{};
         if (token.size() != secret.size() * 2 ||
@@ -131,7 +131,7 @@ public:
         return hashSecret(secret);
     }
 
-    [[nodiscard]] std::expected<UserId, Common::Error> verifySession(std::string_view token) const
+    std::expected<UserId, Common::Error> verifySession(std::string_view token) const
     {
         const auto digest = hashToken(token);
         if (!digest) {

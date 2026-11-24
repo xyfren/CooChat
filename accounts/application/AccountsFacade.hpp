@@ -11,7 +11,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::expected<UserId, Common::Error> verifySession(
+    std::expected<UserId, Common::Error> verifySession(
         std::string_view token) const override
     {
         return authService_.verifySession(token);

@@ -20,7 +20,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::expected<Session, Common::Error> operator()(const LoginRequestDto& input) const
+    std::expected<Session, Common::Error> operator()(const LoginRequestDto& input) const
     {
         if (const auto error = authService_.validateLogin(input)) {
             return std::unexpected(*error);

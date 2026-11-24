@@ -20,7 +20,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::expected<Session, Common::Error> operator()(const RegisterRequestDto& input) const
+    std::expected<Session, Common::Error> operator()(const RegisterRequestDto& input) const
     {
         const auto& displayName = input.displayName ? *input.displayName : input.username;
         if (const auto error = authService_.validateRegistration(input, displayName)) {

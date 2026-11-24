@@ -12,9 +12,9 @@ class IUsersRepository {
 public:
     virtual ~IUsersRepository() = default;
 
-    [[nodiscard]] virtual std::optional<UserId> createProfile(
+    virtual std::optional<UserId> createProfile(
         Common::ITransaction& transaction, std::string_view username, std::string_view displayName) const = 0;
-    [[nodiscard]] virtual bool isActive(Common::ITransaction& transaction, UserId userId) const = 0;
+    virtual bool isActive(Common::ITransaction& transaction, UserId userId) const = 0;
 };
 
 } // конец Coo

@@ -28,7 +28,7 @@ public:
     void doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
                   drogon::FilterChainCallback&& next) override;
 
-    [[nodiscard]] static const std::optional<AuthenticatedSession>&
+    static const std::optional<AuthenticatedSession>&
     session(const drogon::HttpRequest& request);
 
 private:

@@ -18,7 +18,7 @@ public:
     explicit PostgresDatabase(std::string connectionString, std::size_t poolSize = 10);
 
     // Верни подключение, пока пул ещё жив
-    [[nodiscard]] Connection getConnection();
+    Connection getConnection();
 
 private:
     std::string connectionString_;

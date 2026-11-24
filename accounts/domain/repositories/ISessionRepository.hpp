@@ -14,7 +14,7 @@ public:
 
     virtual void insertSession(
         Common::ITransaction& transaction, UserId userId, std::span<const unsigned char> tokenHash) const = 0;
-    [[nodiscard]] virtual std::optional<UserId> findSession(
+    virtual std::optional<UserId> findSession(
         Common::ITransaction& transaction, std::span<const unsigned char> tokenHash) const = 0;
     virtual void deleteSession(
         Common::ITransaction& transaction, std::span<const unsigned char> tokenHash) const = 0;

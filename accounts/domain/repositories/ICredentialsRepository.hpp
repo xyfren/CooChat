@@ -14,7 +14,7 @@ public:
 
     virtual void insertCredentials(
         Common::ITransaction& transaction, UserId userId, std::string_view passwordHash) const = 0;
-    [[nodiscard]] virtual std::optional<Credentials> findByUsername(
+    virtual std::optional<Credentials> findByUsername(
         Common::ITransaction& transaction, std::string_view username) const = 0;
 };
 

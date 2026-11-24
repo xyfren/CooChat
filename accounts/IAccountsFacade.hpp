@@ -12,7 +12,7 @@ class IAccountsFacade {
 public:
     virtual ~IAccountsFacade() = default;
 
-    [[nodiscard]] virtual std::expected<UserId, Common::Error> verifySession(
+    virtual std::expected<UserId, Common::Error> verifySession(
         std::string_view token) const = 0;
 };
 

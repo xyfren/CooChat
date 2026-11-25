@@ -15,8 +15,7 @@ class ITransactionManager {
 public:
     virtual ~ITransactionManager() = default;
 
-    virtual std::unique_ptr<ITransaction> begin(
-        TransactionMode mode = TransactionMode::ReadWrite) = 0;
+    virtual drogon::Task<std::unique_ptr<ITransaction>> begin(TransactionMode mode = TransactionMode::ReadWrite) = 0;
 };
 
 } // конец Coo::Common

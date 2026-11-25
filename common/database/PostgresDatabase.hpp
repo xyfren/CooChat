@@ -1,29 +1,13 @@
 #pragma once
 
-#include <pqxx/pqxx>
-
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <vector>
+#include "common/adapters/ITransactionManager.hpp"
 
 namespace Coo {
 
-class PostgresDatabase {
+class PostgresDatabase final : public Common::ITransactionManager {
 public:
-    using Connection = std::unique_ptr<pqxx::connection, std::function<void(pqxx::connection*)>>;
-
-    explicit PostgresDatabase(std::string connectionString, std::size_t poolSize = 10);
-
-    // Верни подключение, пока пул ещё жив
-    Connection getConnection();
-
-private:
-    std::string connectionString_;
-    std::vector<std::unique_ptr<pqxx::connection>> pool_;
-    std::mutex poolMutex_;
+    drogon::Task<std::unique_ptr<Common::ITransaction>> begin(
+        Common::TransactionMode mode = Common::TransactionMode::ReadWrite) override;
 };
 
 } // конец Coo

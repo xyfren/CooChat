@@ -9,19 +9,19 @@
 
 namespace Coo {
 
-class ChatWsGateway final : public drogon::WebSocketController<ChatWsGateway, false> {
+class ChatWsGateway final : public drogon::WebSocketCoroController<ChatWsGateway, false> {
 public:
     explicit ChatWsGateway(WsMessageRouter router);
 
-    WS_PATH_LIST_BEGIN
-        WS_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(), Common::AuthFilter::classTypeName());
-    WS_PATH_LIST_END
+    WS_CORO_PATH_LIST_BEGIN
+        WS_CORO_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(), Common::AuthFilter::classTypeName());
+    WS_CORO_PATH_LIST_END
 
-    void handleNewConnection(const drogon::HttpRequestPtr& request,
-                             const drogon::WebSocketConnectionPtr& connection) override;
-    void handleConnectionClosed(const drogon::WebSocketConnectionPtr& connection) override;
-    void handleNewMessage(const drogon::WebSocketConnectionPtr& connection, std::string&& message,
-                          const drogon::WebSocketMessageType& type) override;
+    drogon::Task<> handleNewConnectionCoro(const drogon::HttpRequestPtr& request,
+                                          const drogon::WebSocketConnectionPtr& connection) override;
+    drogon::Task<> handleConnectionClosedCoro(const drogon::WebSocketConnectionPtr& connection) override;
+    drogon::Task<> handleNewMessageCoro(const drogon::WebSocketConnectionPtr& connection, std::string&& message,
+                                       const drogon::WebSocketMessageType& type) override;
 
 private:
     WsMessageRouter router_;

@@ -1,35 +1,35 @@
 #pragma once
 
+#include "WsConnectionContext.hpp"
 #include "WsMessage.hpp"
-#include "common/Error.hpp"
-#include "common/UserId.hpp"
+#include "WsResponse.hpp"
 
-#include <glaze/core/common.hpp>
+#include <drogon/utils/coroutine.h>
 
 #include <any>
 #include <expected>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string_view>
 
 namespace Coo {
 
 class WsMessageRouter {
 public:
-    using Result = std::expected<glz::raw_json, Common::Error>;
-    using Reply = std::function<void(Result)>;
-
     struct Route {
         WsMessage::Type type;
         std::function<std::expected<std::any, Common::Error>(std::string_view)> parse;
-        std::function<void(UserId, std::any&&, Reply)> handle;
+        std::function<drogon::Task<std::optional<WsResponse>>(
+            const WsConnectionContext&, const std::optional<std::string>&, std::any)> handle;
     };
 
     using Routes = std::map<WsMessage::Action, Route>;
 
     explicit WsMessageRouter(Routes routes);
 
-    void dispatch(const WsMessage& message, UserId userId, Reply reply) const;
+    drogon::Task<std::optional<WsResponse>> dispatch(const WsMessage& message,
+                                                    const WsConnectionContext& context) const;
 
 private:
     Routes routes_;

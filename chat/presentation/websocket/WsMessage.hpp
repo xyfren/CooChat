@@ -26,7 +26,6 @@ struct WsMessage {
     Type type = Type::Unknown;
     std::optional<std::string> id;
     Action action = Action::Unknown;
-    // Ссылается на входное сообщение. Разбирается до передачи работы в другой поток.
     glz::raw_json_view payload;
 };
 

@@ -2,9 +2,10 @@
 
 namespace Coo {
 
-void handleSendMessage(UserId, SendMessageRequestDto, WsMessageRouter::Reply reply)
+drogon::Task<WsResponse> handleSendMessage(const WsConnectionContext& context, std::string_view requestId,
+                                          SendMessageRequestDto)
 {
-    reply(std::unexpected(Common::Error::NotImplemented));
+    co_return WsResponse::fail(requestId, Common::Error::NotImplemented, context.acceptLanguage);
 }
 
 } // конец Coo

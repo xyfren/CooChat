@@ -21,8 +21,9 @@ WsMessageRouter::Route makeRequestRoute(
             }
             return std::any(std::in_place_type<PayloadDto>, std::move(*payload));
         },
-        .handle = [handler = std::move(handler)](UserId userId, std::any&& payload, WsMessageRouter::Reply reply) {
-            handler(userId, std::any_cast<PayloadDto>(std::move(payload)), std::move(reply));
+        .handle = [handler = std::move(handler)](const WsConnectionContext& context, 
+            const std::optional<std::string>& requestId, std::any payload) -> drogon::Task<std::optional<WsResponse>> {
+            co_return co_await handler(context, *requestId, std::any_cast<PayloadDto>(std::move(payload)));
         },
     };
 }

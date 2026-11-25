@@ -1,44 +1,29 @@
 #include "ChatWsGateway.hpp"
 
+#include "WsConnectionContext.hpp"
 #include "WsMessage.hpp"
-#include "common/presentation/dtos/ErrorDto.hpp"
+#include "WsResponse.hpp"
 
 #include <glaze/json/write.hpp>
+#include <trantor/utils/Logger.h>
 
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace Coo {
 namespace {
 
-struct ConnectionContext {
-    UserId userId;
-    std::string acceptLanguage;
-};
-
-struct WsResponseDto {
-    std::string_view type = "response";
-    std::string_view id;
-    std::optional<glz::raw_json> success;
-    std::optional<Common::ErrorDto> error;
-};
-
-void sendResponse(drogon::WebSocketConnection& connection, std::string_view id,
-                  std::string_view acceptLanguage, WsMessageRouter::Result result)
+void sendResponse(drogon::WebSocketConnection& connection, const WsResponse& response)
 {
-    WsResponseDto response{.id = id};
-    if (result) {
-        response.success = std::move(*result);
-    } else {
-        const auto error = Common::describeError(result.error(), acceptLanguage);
-        response.error = Common::ErrorDto{.message = error.text, .type = error.type};
+    if (!connection.connected()) {
+        return;
     }
 
     const auto json = glz::write_json(response);
     if (!json) {
+        LOG_ERROR << "Не получилось сериализовать ответ WebSocket";
         connection.shutdown(drogon::CloseCode::kUnexpectedCondition);
         return;
     }
@@ -51,62 +36,81 @@ ChatWsGateway::ChatWsGateway(WsMessageRouter router) : router_(std::move(router)
 {
 }
 
-void ChatWsGateway::handleNewConnection(const drogon::HttpRequestPtr& request,
-                                        const drogon::WebSocketConnectionPtr& connection)
+drogon::Task<> ChatWsGateway::handleNewConnectionCoro(const drogon::HttpRequestPtr& request,
+                                                      const drogon::WebSocketConnectionPtr& connection) try
 {
     if (!connection->connected()) {
-        return;
+        co_return;
     }
 
     const auto& session = Common::AuthFilter::session(*request);
     if (!session) {
         connection->shutdown(drogon::CloseCode::kViolation);
-        return;
+        co_return;
     }
 
-    connection->setContext(std::make_shared<ConnectionContext>(
-        session->userId, request->getHeader("Accept-Language")));
+    connection->setContext(std::make_shared<WsConnectionContext>(WsConnectionContext{
+        .userId = session->userId,
+        .acceptLanguage = request->getHeader("Accept-Language"),
+    }));
     hub_.add(session->userId, connection);
+} catch (...) {
+    LOG_ERROR << "Не получилось зарегистрировать подключение WebSocket";
+    if (connection->connected()) {
+        connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
+    }
 }
 
-void ChatWsGateway::handleConnectionClosed(const drogon::WebSocketConnectionPtr& connection)
+drogon::Task<> ChatWsGateway::handleConnectionClosedCoro(const drogon::WebSocketConnectionPtr& connection) try
 {
-    if (const auto context = connection->getContext<ConnectionContext>()) {
+    if (const auto context = connection->getContext<WsConnectionContext>()) {
         hub_.remove(context->userId, connection);
     }
+    co_return;
+} catch (...) {
+    LOG_ERROR << "Не получилось удалить подключение WebSocket";
 }
 
-void ChatWsGateway::handleNewMessage(const drogon::WebSocketConnectionPtr& connection, std::string&& message,
-                                     const drogon::WebSocketMessageType& type)
+drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnectionPtr& connection,
+                                                   std::string&& message,
+                                                   const drogon::WebSocketMessageType& type) try
 {
-    if (type != drogon::WebSocketMessageType::Text) { // Проверяем что это текстовое WebSocket сообщение
-        return;
+    if (type != drogon::WebSocketMessageType::Text) {
+        co_return;
     }
 
-    const auto context = connection->getContext<ConnectionContext>();
+    const auto context = connection->getContext<WsConnectionContext>();
     if (!context) {
         connection->shutdown(drogon::CloseCode::kViolation);
-        return;
+        co_return;
     }
 
-    const auto parsed = parseWsMessage(message); // Делаем парсинг верхнего уровня json
+    const auto parsed = parseWsMessage(message);
     if (!parsed) {
         const auto error = Common::describeError(parsed.error(), context->acceptLanguage);
         connection->shutdown(drogon::CloseCode::kWrongMessageContent, std::string(error.type));
-        return;
+        co_return;
     }
 
-    if (parsed->type == WsMessage::Type::Event) {
-        router_.dispatch(*parsed, context->userId, [](WsMessageRouter::Result) {});
-        return;
+    std::optional<WsResponse> response;
+    try {
+        response = co_await router_.dispatch(*parsed, *context);
+    } catch (...) {
+        if (!parsed->id) {
+            throw;
+        }
+        LOG_ERROR << "Не получилось обработать запрос WebSocket " << *parsed->id;
+        response = WsResponse::fail(*parsed->id, Common::Error::InternalServerError, context->acceptLanguage);
     }
 
-    router_.dispatch(*parsed, context->userId,
-        [socket = std::weak_ptr(connection), id = *parsed->id, context](WsMessageRouter::Result result) {
-            if (const auto active = socket.lock(); active && active->connected()) {
-                sendResponse(*active, id, context->acceptLanguage, std::move(result));
-            }
-        });
+    if (response) {
+        sendResponse(*connection, *response);
+    }
+} catch (...) {
+    LOG_ERROR << "Не получилось обработать сообщение WebSocket";
+    if (connection->connected()) {
+        connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
+    }
 }
 
 } // конец Coo

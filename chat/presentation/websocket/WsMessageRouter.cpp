@@ -8,27 +8,36 @@ WsMessageRouter::WsMessageRouter(Routes routes) : routes_(std::move(routes))
 {
 }
 
-void WsMessageRouter::dispatch(const WsMessage& message, UserId userId, Reply reply) const
+drogon::Task<std::optional<WsResponse>> WsMessageRouter::dispatch(const WsMessage& message,
+                                                                const WsConnectionContext& context) const
 {
+    const auto fail = [&message, &context](Common::Error error) -> std::optional<WsResponse> {
+        if (message.id) {
+            return WsResponse::fail(*message.id, error, context.acceptLanguage);
+        }
+        return std::nullopt;
+    };
+
     const auto entry = routes_.find(message.action);
     if (entry == routes_.end()) {
-        reply(std::unexpected(Common::Error::UnknownRequestType));
-        return;
+        co_return fail(Common::Error::UnknownRequestType);
     }
 
     const auto& route = entry->second;
     if (message.type != route.type) {
-        reply(std::unexpected(Common::Error::MessageTypeNotAllowed));
-        return;
+        co_return fail(Common::Error::MessageTypeNotAllowed);
     }
 
     auto payload = route.parse(message.payload.str);
     if (!payload) {
-        reply(std::unexpected(payload.error()));
-        return;
+        co_return fail(payload.error());
     }
 
-    route.handle(userId, std::move(*payload), std::move(reply));
+    auto response = co_await route.handle(context, message.id, std::move(*payload));
+    if (message.type == WsMessage::Type::Event) {
+        co_return std::nullopt;
+    }
+    co_return response;
 }
 
 } // конец Coo

@@ -2,43 +2,42 @@
 
 #include "common/UserId.hpp"
 
-#include <glaze/core/custom.hpp>
-#include <glaze/core/meta.hpp>
+#include <glaze/core/common.hpp>
 #include <glaze/core/wrappers.hpp>
 
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 namespace Coo {
 
-struct SendTextMessageDto {
+struct SendMessageDto {
     struct Content {
         std::string body;
     };
 
-    struct ReplyTo {
+    struct MessageReference {
         std::int64_t messageId;
     };
 
     std::optional<std::int64_t> chatId;
     std::optional<UserId> recipientId;
-    std::string type;
-    Content content;
-    std::optional<ReplyTo> replyTo;
+    std::optional<std::string> type;
+    std::optional<Content> content;
+    std::optional<MessageReference> replyTo;
+    std::optional<MessageReference> forwardedFrom;
 };
 
 struct SendMessageRequestDto {
     std::int64_t idempotencyKey;
-    SendTextMessageDto message;
+    SendMessageDto message;
 };
 
 } // конец Coo
 
 template<>
-struct glz::meta<Coo::SendTextMessageDto::ReplyTo> {
-    using Dto = Coo::SendTextMessageDto::ReplyTo;
+struct glz::meta<Coo::SendMessageDto::MessageReference> {
+    using Dto = Coo::SendMessageDto::MessageReference;
 
     static constexpr auto value = glz::object(
         "messageId", glz::quoted_num<&Dto::messageId>
@@ -46,26 +45,17 @@ struct glz::meta<Coo::SendTextMessageDto::ReplyTo> {
 };
 
 template<>
-struct glz::meta<Coo::SendTextMessageDto> {
-    using Dto = Coo::SendTextMessageDto;
-
-    static constexpr auto readReplyTo = [](Dto& dto, Dto::ReplyTo replyTo) {
-        dto.replyTo = replyTo;
-    };
+struct glz::meta<Coo::SendMessageDto> {
+    using Dto = Coo::SendMessageDto;
 
     static constexpr auto value = glz::object(
         "chatId", glz::quoted_num<&Dto::chatId>,
         "recipientId", glz::quoted_num<&Dto::recipientId>,
         "type", &Dto::type,
         "content", &Dto::content,
-        "replyTo", glz::custom<readReplyTo, nullptr>
+        "replyTo", &Dto::replyTo,
+        "forwardedFrom", &Dto::forwardedFrom
     );
-
-    // Адресат и replyTo могут отсутствовать, но при наличии должны иметь заданный тип.
-    static constexpr bool requires_key(std::string_view key, bool)
-    {
-        return key == "type" || key == "content";
-    }
 };
 
 template<>

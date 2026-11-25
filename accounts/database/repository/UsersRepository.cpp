@@ -1,32 +1,30 @@
 #include "UsersRepository.hpp"
-#include "common/database/transaction/PqTransaction.hpp"
-
-#include <pqxx/pqxx>
+#include "common/database/transaction/PostgresTransaction.hpp"
 
 namespace Coo {
 
-std::optional<UserId> UsersRepository::createProfile(
+drogon::Task<std::optional<UserId>> UsersRepository::createProfile(
     Common::ITransaction& transaction, std::string_view username, std::string_view displayName) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    const auto result = native.exec(R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto result = co_await native.execSqlCoro(R"(
         INSERT INTO public.users (username, display_name) VALUES ($1, $2)
         ON CONFLICT (lower(username COLLATE "C")) DO NOTHING
         RETURNING id
-    )", pqxx::params{username, displayName});
+    )", username, displayName);
 
     if (result.empty()) {
-        return std::nullopt;
+        co_return std::nullopt;
     }
-    return result.front()[0].as<UserId>();
+    co_return result.front()[0].as<UserId>();
 }
 
-bool UsersRepository::isActive(Common::ITransaction& transaction, UserId userId) const
+drogon::Task<bool> UsersRepository::isActive(Common::ITransaction& transaction, UserId userId) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    return !native.exec(R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    co_return !(co_await native.execSqlCoro(R"(
         SELECT 1 FROM public.users WHERE id = $1 AND is_active
-    )", pqxx::params{userId}).empty();
+    )", userId)).empty();
 }
 
 } // конец Coo

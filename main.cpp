@@ -10,14 +10,12 @@
 #include "chat/presentation/websocket/ChatWsGateway.hpp"
 #include "chat/presentation/websocket/ChatWsRoutes.hpp"
 #include "common/database/PostgresDatabase.hpp"
-#include "common/database/transaction/PqTransactionManager.hpp"
 #include "common/presentation/controllers/HealthController.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
 #include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/middlewares/RequestFilter.hpp"
 
 #include <drogon/HttpAppFramework.h>
-#include <pqxx/except>
 #include <trantor/utils/Logger.h>
 
 #include <cstdint>
@@ -43,15 +41,14 @@ static int run() try
         respond(Common::httpErrorResponse(*request, Common::Error::InternalServerError));
     });
 
-    PostgresDatabase database(app.getCustomConfig()["database_url"].asString(), 2);
-    PqTransactionManager txManager(database);
+    PostgresDatabase database;
     const UsersRepository usersRepository;
     const CredentialsRepository credentials;
     const SessionRepository sessions;
-    const AuthService authService(txManager, usersRepository, sessions);
-    const RegisterUserUseCase registerUser(txManager, usersRepository, credentials, authService);
-    const LoginUseCase login(txManager, usersRepository, credentials, authService);
-    const LogoutUseCase logout(txManager, sessions, authService);
+    const AuthService authService(database, usersRepository, sessions);
+    const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService);
+    const LoginUseCase login(database, usersRepository, credentials, authService);
+    const LogoutUseCase logout(database, sessions, authService);
     const AccountsFacade accountsFacade(authService, usersRepository);
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(
@@ -70,17 +67,13 @@ static int run() try
 
     registerHealthEndpoint(app);
     app.addListener(listenAddress, listenPort);
-    app.registerBeginningAdvice([&app, listenAddress, listenPort] {
-        const std::string baseUrl = std::string("http://") + listenAddress + ":" + std::to_string(listenPort);
-        LOG_INFO << "CooChat слушает " << baseUrl
-                 << " (потоков ввода-вывода — " << app.getThreadNum() << ')';
-        LOG_INFO << "Проверка состояния доступна по адресу " << baseUrl << healthPath;
-    });
+
+    const std::string baseUrl = std::string("http://") + listenAddress + ":" + std::to_string(listenPort);
+    LOG_INFO << "Запуск CooChat на " << baseUrl
+             << " (потоков ввода-вывода — " << app.getThreadNum() << ')';
+    LOG_INFO << "Адрес проверки состояния — " << baseUrl << healthPath;
     app.run();
     return EXIT_SUCCESS;
-} catch (const pqxx::broken_connection&) {
-    LOG_ERROR << "Не получилось подключиться к PostgreSQL";
-    return EXIT_FAILURE;
 } catch (const std::exception&) {
     LOG_ERROR << "Не получилось запустить CooChat";
     return EXIT_FAILURE;

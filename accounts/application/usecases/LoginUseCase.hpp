@@ -2,8 +2,8 @@
 
 #include "accounts/application/dtos/AuthRequestDto.hpp"
 #include "accounts/application/services/AuthService.hpp"
-#include "accounts/domain/repositories/ICredentialsRepository.hpp"
-#include "accounts/domain/repositories/IUsersRepository.hpp"
+#include "accounts/application/ports/repositories/ICredentialsRepository.hpp"
+#include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
@@ -20,31 +20,31 @@ public:
     {
     }
 
-    std::expected<Session, Common::Error> operator()(const LoginRequestDto& input) const
+    drogon::Task<std::expected<Session, Common::Error>> operator()(const LoginRequestDto& input) const
     {
         if (const auto error = authService_.validateLogin(input)) {
-            return std::unexpected(*error);
+            co_return std::unexpected(*error);
         }
 
-        const auto credentials = findCredentials(input.username);
+        const auto credentials = co_await findCredentials(input.username);
         if (!authService_.verifyPassword(input.password, credentials)) {
-            return std::unexpected(Common::Error::InvalidCredentials);
+            co_return std::unexpected(Common::Error::InvalidCredentials);
         }
 
-        auto transaction = transactions_.begin();
-        if (!users_.isActive(*transaction, credentials->userId)) {
-            return std::unexpected(Common::Error::InvalidCredentials);
+        auto transaction = co_await transactions_.begin();
+        if (!(co_await users_.isActive(*transaction, credentials->userId))) {
+            co_return std::unexpected(Common::Error::InvalidCredentials);
         }
-        auto session = authService_.issueSession(*transaction, credentials->userId);
-        transaction->commit();
-        return session;
+        auto session = co_await authService_.issueSession(*transaction, credentials->userId);
+        co_await transaction->commit();
+        co_return session;
     }
 
 private:
-    std::optional<Credentials> findCredentials(std::string_view username) const
+    drogon::Task<std::optional<Credentials>> findCredentials(std::string_view username) const
     {
-        auto transaction = transactions_.begin(Common::TransactionMode::ReadOnly);
-        return credentials_.findByUsername(*transaction, username);
+        auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
+        co_return co_await credentials_.findByUsername(*transaction, username);
     }
 
     Common::ITransactionManager& transactions_;

@@ -72,7 +72,7 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::registerUser(drogon::HttpR
         co_return Common::httpErrorResponse(*request, body.error());
     }
 
-    auto session = registerUser_(*body);
+    auto session = co_await registerUser_(*body);
     if (!session) {
         co_return Common::httpErrorResponse(*request, session.error());
     }
@@ -86,7 +86,7 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::login(drogon::HttpRequestP
         co_return Common::httpErrorResponse(*request, body.error());
     }
 
-    auto session = login_(*body);
+    auto session = co_await login_(*body);
     if (!session) {
         co_return Common::httpErrorResponse(*request, session.error());
     }
@@ -101,7 +101,7 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::logout(drogon::HttpRequest
         co_return Common::httpErrorResponse(*request, Common::Error::InvalidSession);
     }
 
-    const auto result = logout_(session->token);
+    const auto result = co_await logout_(session->token);
     if (!result) {
         co_return Common::httpErrorResponse(*request, result.error());
     }

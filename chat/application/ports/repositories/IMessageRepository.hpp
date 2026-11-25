@@ -3,6 +3,8 @@
 #include "chat/domain/models/Message.hpp"
 #include "common/adapters/ITransaction.hpp"
 
+#include <drogon/utils/coroutine.h>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -24,16 +26,15 @@ public:
     virtual ~IMessageRepository() = default;
 
     // блокировка для правильной отработки при повторах
-    virtual void lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId,
-                                    std::int64_t key) const = 0;
+    virtual drogon::Task<> lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId, std::int64_t key) const = 0;
 
-    virtual std::optional<Message> findByIdempotencyKey(Common::ITransaction& transaction,
-                                                        UserId senderId, std::int64_t key) const = 0;
-    virtual std::optional<Message> findByIdInChat(Common::ITransaction& transaction, ChatId chatId,
-                                                 MessageId messageId) const = 0;
-    virtual std::optional<Message> findByIdForMember(Common::ITransaction& transaction, MessageId messageId,
-                                                    UserId userId) const = 0;
-    virtual Message insert(Common::ITransaction& transaction, const MessageToInsert& message) const = 0;
+    virtual drogon::Task<std::optional<Message>> findByIdempotencyKey(Common::ITransaction& transaction, UserId senderId, std::int64_t key) const = 0;
+    
+    virtual drogon::Task<std::optional<Message>> findByIdInChat( Common::ITransaction& transaction, ChatId chatId, MessageId messageId) const = 0;
+    
+    virtual drogon::Task<std::optional<Message>> findByIdForMember(Common::ITransaction& transaction, MessageId messageId, UserId userId) const = 0;
+    
+    virtual drogon::Task<Message> insert(Common::ITransaction& transaction, const MessageToInsert& message) const = 0;
 };
 
 } // конец Coo

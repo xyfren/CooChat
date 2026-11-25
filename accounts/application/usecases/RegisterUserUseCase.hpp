@@ -2,8 +2,8 @@
 
 #include "accounts/application/dtos/AuthRequestDto.hpp"
 #include "accounts/application/services/AuthService.hpp"
-#include "accounts/domain/repositories/ICredentialsRepository.hpp"
-#include "accounts/domain/repositories/IUsersRepository.hpp"
+#include "accounts/application/ports/repositories/ICredentialsRepository.hpp"
+#include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
@@ -20,25 +20,25 @@ public:
     {
     }
 
-    std::expected<Session, Common::Error> operator()(const RegisterRequestDto& input) const
+    drogon::Task<std::expected<Session, Common::Error>> operator()(const RegisterRequestDto& input) const
     {
         const auto& displayName = input.displayName ? *input.displayName : input.username;
         if (const auto error = authService_.validateRegistration(input, displayName)) {
-            return std::unexpected(*error);
+            co_return std::unexpected(*error);
         }
 
         const auto passwordHash = AuthService::hashPassword(input.password);
-        auto transaction = transactions_.begin();
-        const auto userId = users_.createProfile(*transaction, input.username, displayName);
+        auto transaction = co_await transactions_.begin();
+        const auto userId = co_await users_.createProfile(*transaction, input.username, displayName);
         if (!userId) {
             transaction->rollback();
-            return std::unexpected(Common::Error::AccountExists);
+            co_return std::unexpected(Common::Error::AccountExists);
         }
 
-        credentials_.insertCredentials(*transaction, *userId, passwordHash);
-        auto session = authService_.issueSession(*transaction, *userId);
-        transaction->commit();
-        return session;
+        co_await credentials_.insertCredentials(*transaction, *userId, passwordHash);
+        auto session = co_await authService_.issueSession(*transaction, *userId);
+        co_await transaction->commit();
+        co_return session;
     }
 
 private:

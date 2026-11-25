@@ -1,41 +1,45 @@
 #include "SessionRepository.hpp"
-#include "common/database/transaction/PqTransaction.hpp"
+#include "common/database/transaction/PostgresTransaction.hpp"
 
-#include <pqxx/pqxx>
+#include <utility>
+#include <vector>
 
 namespace Coo {
 
-void SessionRepository::insertSession(
+drogon::Task<> SessionRepository::insertSession(
     Common::ITransaction& transaction, UserId userId, std::span<const unsigned char> tokenHash) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    native.exec(R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    std::vector<char> digest(tokenHash.begin(), tokenHash.end());
+    co_await native.execSqlCoro(R"(
         INSERT INTO public.sessions (token_hash, user_id, expires_at)
         VALUES ($1, $2, CURRENT_TIMESTAMP + interval '31 days')
-    )", pqxx::params{pqxx::binary_cast(tokenHash), userId});
+    )", std::move(digest), userId);
 }
 
-std::optional<UserId> SessionRepository::findSession(
+drogon::Task<std::optional<UserId>> SessionRepository::findSession(
     Common::ITransaction& transaction, std::span<const unsigned char> tokenHash) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    const auto result = native.exec(R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    std::vector<char> digest(tokenHash.begin(), tokenHash.end());
+    const auto result = co_await native.execSqlCoro(R"(
         SELECT user_id FROM public.sessions
         WHERE token_hash = $1 AND expires_at > CURRENT_TIMESTAMP
-    )", pqxx::params{pqxx::binary_cast(tokenHash)});
+    )", std::move(digest));
 
     if (result.empty()) {
-        return std::nullopt;
+        co_return std::nullopt;
     }
-    return result.front()[0].as<UserId>();
+    co_return result.front()[0].as<UserId>();
 }
 
-void SessionRepository::deleteSession(
+drogon::Task<> SessionRepository::deleteSession(
     Common::ITransaction& transaction, std::span<const unsigned char> tokenHash) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    native.exec("DELETE FROM public.sessions WHERE token_hash = $1",
-                pqxx::params{pqxx::binary_cast(tokenHash)});
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    std::vector<char> digest(tokenHash.begin(), tokenHash.end());
+    co_await native.execSqlCoro("DELETE FROM public.sessions WHERE token_hash = $1",
+                std::move(digest));
 }
 
 } // конец Coo

@@ -2,7 +2,7 @@
 
 #include "accounts/IAccountsFacade.hpp"
 #include "accounts/application/services/AuthService.hpp"
-#include "accounts/domain/repositories/IUsersRepository.hpp"
+#include "accounts/application/ports/repositories/IUsersRepository.hpp"
 
 namespace Coo {
 
@@ -19,7 +19,7 @@ public:
         return authService_.verifySession(token);
     }
 
-    bool isUserActive(Common::ITransaction& transaction, UserId userId) const override
+    drogon::Task<bool> isUserActive(Common::ITransaction& transaction, UserId userId) const override
     {
         return users_.isActive(transaction, userId);
     }

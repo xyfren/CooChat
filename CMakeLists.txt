@@ -8,7 +8,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(Boost CONFIG REQUIRED)
 find_package(Drogon CONFIG REQUIRED)
 find_package(glaze CONFIG REQUIRED)
-find_package(libpqxx CONFIG REQUIRED)
 find_package(libsodium CONFIG REQUIRED)
 
 add_subdirectory(common)
@@ -20,6 +19,7 @@ add_executable(coochat
     accounts/presentation/controllers/AuthController.cpp
     chat/application/usecases/SendMessageUseCase.cpp
     chat/database/repository/ChatRepository.cpp
+    chat/database/repository/MessageRepository.cpp
     chat/presentation/websocket/ChatWsGateway.cpp
     chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp

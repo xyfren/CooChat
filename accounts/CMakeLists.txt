@@ -5,5 +5,5 @@ add_library(coochat_accounts STATIC
 )
 target_include_directories(coochat_accounts PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(coochat_accounts PUBLIC
-    Common glaze::glaze libsodium::libsodium
+    Common Drogon::Drogon glaze::glaze libsodium::libsodium
     PRIVATE coochat_postgresql)

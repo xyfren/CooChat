@@ -1,16 +1,26 @@
 #include "MessageRepository.hpp"
 #include "common/TimePoint.hpp"
-#include "common/database/transaction/PqTransaction.hpp"
+#include "common/database/transaction/PostgresTransaction.hpp"
 
 #include <format>
+#include <stdexcept>
 #include <string_view>
 
 namespace Coo {
 
-std::optional<Message> MessageRepository::findMessage(pqxx::transaction_base& transaction,
-                                                      std::string_view condition, const pqxx::params& params)
+template<class T>
+static std::optional<T> readOptional(const drogon::orm::Field& field)
 {
-    // У всех поисков одна проекция. Условия заданы в коде, значения передаются параметрами.
+    if (field.isNull()) {
+        return std::nullopt;
+    }
+    return field.as<T>();
+}
+
+template<class... Args>
+drogon::Task<std::optional<Message>> MessageRepository::findMessage(drogon::orm::Transaction& transaction,
+                                                                     std::string_view condition, Args... args)
+{
     const auto query = std::format(R"(
         SELECT m.id, m.chat_id, m.sender_id, m.body, m.reply_to_message_id,
                m.forwarded_from_message_id, m.forwarded_from_sender_id,
@@ -20,71 +30,77 @@ std::optional<Message> MessageRepository::findMessage(pqxx::transaction_base& tr
         FROM public.messages AS m
         WHERE {}
     )", condition);
-    const auto rows = transaction.exec(query, params);
+    const drogon::orm::Result rows = co_await transaction.execSqlCoro(query, args...);
     if (rows.empty()) {
-        return std::nullopt;
+        co_return std::nullopt;
     }
 
-    const auto row = rows.one_row();
-    return Message{
+    if (rows.size() != 1) {
+        throw std::runtime_error("Ожидалась одна строка сообщения");
+    }
+    const auto row = rows.front();
+    co_return Message{
         .id = row["id"].as<MessageId>(),
         .chatId = row["chat_id"].as<ChatId>(),
         .senderId = row["sender_id"].as<UserId>(),
         .body = row["body"].as<std::string>(),
         .createdAt = timePointFromUnixMicroseconds(row["created_us"].as<std::int64_t>()),
-        .editedAt = row["edited_us"].as<std::optional<std::int64_t>>().transform(timePointFromUnixMicroseconds),
-        .deletedAt = row["deleted_us"].as<std::optional<std::int64_t>>().transform(timePointFromUnixMicroseconds),
-        .replyToMessageId = row["reply_to_message_id"].as<std::optional<MessageId>>(),
-        .forwardedFromMessageId = row["forwarded_from_message_id"].as<std::optional<MessageId>>(),
-        .forwardedFromSenderId = row["forwarded_from_sender_id"].as<std::optional<UserId>>(),
+        .editedAt = readOptional<std::int64_t>(row["edited_us"]).transform(timePointFromUnixMicroseconds),
+        .deletedAt = readOptional<std::int64_t>(row["deleted_us"]).transform(timePointFromUnixMicroseconds),
+        .replyToMessageId = readOptional<MessageId>(row["reply_to_message_id"]),
+        .forwardedFromMessageId = readOptional<MessageId>(row["forwarded_from_message_id"]),
+        .forwardedFromSenderId = readOptional<UserId>(row["forwarded_from_sender_id"]),
     };
 }
 
-void MessageRepository::lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId,
+drogon::Task<> MessageRepository::lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId,
                                             std::int64_t key) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
     const auto lockName = std::format("coochat:send-message:{}:{}", senderId, key);
-    native.exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", pqxx::params{lockName});
+    co_await native.execSqlCoro("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", lockName);
 }
 
-std::optional<Message> MessageRepository::findByIdempotencyKey(Common::ITransaction& transaction,
+drogon::Task<std::optional<Message>> MessageRepository::findByIdempotencyKey(Common::ITransaction& transaction,
                                                                 UserId senderId, std::int64_t key) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    return findMessage(native, "m.sender_id = $1 AND m.idempotency_key = $2", pqxx::params{senderId, key});
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    co_return co_await findMessage(native, "m.sender_id = $1 AND m.idempotency_key = $2", senderId, key);
 }
 
-std::optional<Message> MessageRepository::findByIdInChat(Common::ITransaction& transaction, ChatId chatId,
+drogon::Task<std::optional<Message>> MessageRepository::findByIdInChat(Common::ITransaction& transaction, ChatId chatId,
                                                           MessageId messageId) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    return findMessage(native, "m.chat_id = $1 AND m.id = $2", pqxx::params{chatId, messageId});
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    co_return co_await findMessage(native, "m.chat_id = $1 AND m.id = $2", chatId, messageId);
 }
 
-std::optional<Message> MessageRepository::findByIdForMember(Common::ITransaction& transaction,
+drogon::Task<std::optional<Message>> MessageRepository::findByIdForMember(Common::ITransaction& transaction,
                                                              MessageId messageId, UserId userId) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    return findMessage(native, R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    co_return co_await findMessage(native, R"(
             m.id = $1 AND EXISTS (
             SELECT 1 FROM public.members WHERE chat_id = m.chat_id AND user_id = $2
-        ))", pqxx::params{messageId, userId});
+        ))", messageId, userId);
 }
 
-Message MessageRepository::insert(Common::ITransaction& transaction, const MessageToInsert& message) const
+drogon::Task<Message> MessageRepository::insert(Common::ITransaction& transaction, const MessageToInsert& message) const
 {
-    auto& native = dynamic_cast<PqTransaction&>(transaction).native();
-    const auto rows = native.exec(R"(
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto rows = co_await native.execSqlCoro(R"(
         INSERT INTO public.messages (
             chat_id, sender_id, body, reply_to_message_id, forwarded_from_message_id,
             forwarded_from_sender_id, idempotency_key
         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING id, (EXTRACT(EPOCH FROM created_at) * 1000000)::bigint AS created_us
-    )", pqxx::params{message.chatId, message.senderId, message.body, message.replyToMessageId,
-                     message.forwardedFromMessageId, message.forwardedFromSenderId, message.idempotencyKey});
-    const auto row = rows.one_row();
-    return Message{
+    )", message.chatId, message.senderId, message.body, message.replyToMessageId,
+                     message.forwardedFromMessageId, message.forwardedFromSenderId, message.idempotencyKey);
+    if (rows.size() != 1) {
+        throw std::runtime_error("Ожидалась одна строка сообщения");
+    }
+    const auto row = rows.front();
+    co_return Message{
         .id = row["id"].as<MessageId>(),
         .chatId = message.chatId,
         .senderId = message.senderId,

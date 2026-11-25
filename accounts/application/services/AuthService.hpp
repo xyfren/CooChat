@@ -3,8 +3,8 @@
 #include "accounts/application/dtos/AuthRequestDto.hpp"
 #include "accounts/domain/models/Credentials.hpp"
 #include "accounts/domain/models/Session.hpp"
-#include "accounts/domain/repositories/ISessionRepository.hpp"
-#include "accounts/domain/repositories/IUsersRepository.hpp"
+#include "accounts/application/ports/repositories/ISessionRepository.hpp"
+#include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
@@ -110,15 +110,15 @@ public:
         return matches && credentials.has_value();
     }
 
-    Session issueSession(Common::ITransaction& transaction, UserId userId) const
+    drogon::Task<Session> issueSession(Common::ITransaction& transaction, UserId userId) const
     {
         SessionSecret secret{};
         randombytes_buf(secret.data(), secret.size());
         const auto digest = hashSecret(secret);
         std::array<char, secret.size() * 2 + 1> token{};
         sodium_bin2hex(token.data(), token.size(), secret.data(), secret.size());
-        sessions_.insertSession(transaction, userId, digest);
-        return Session{token.data()};
+        co_await sessions_.insertSession(transaction, userId, digest);
+        co_return Session{token.data()};
     }
 
     std::optional<SessionDigest> hashToken(std::string_view token) const
@@ -139,9 +139,9 @@ public:
             co_return std::unexpected(Common::Error::InvalidSession);
         }
 
-        auto transaction = transactions_.begin(Common::TransactionMode::ReadOnly);
-        const auto userId = sessions_.findSession(*transaction, *digest);
-        if (!userId || !users_.isActive(*transaction, *userId)) {
+        auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
+        const auto userId = co_await sessions_.findSession(*transaction, *digest);
+        if (!userId || !(co_await users_.isActive(*transaction, *userId))) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
         co_return *userId;

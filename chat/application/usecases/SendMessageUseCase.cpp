@@ -64,52 +64,51 @@ SendMessageUseCase::SendMessageUseCase(Common::ITransactionManager& transactions
 {
 }
 
-std::expected<Chat, Error> SendMessageUseCase::resolveChat(Common::ITransaction& transaction, UserId senderId,
-                                                         const SendMessageInput& input) const
+drogon::Task<std::expected<Chat, Error>> SendMessageUseCase::resolveChat(Common::ITransaction& transaction, UserId senderId, const SendMessageInput& input) const
 {
     if (input.chatId) {
-        if (auto chat = chats_.findForMember(transaction, *input.chatId, senderId)) {
-            return *chat;
+        if (auto chat = co_await chats_.findForMember(transaction, *input.chatId, senderId)) {
+            co_return *chat;
         }
-        return std::unexpected(Error::ResourceNotFound);
+        co_return std::unexpected(Error::ResourceNotFound);
     }
 
     const auto recipientId = *input.recipientId;
-    if (senderId == recipientId || !accounts_.isUserActive(transaction, senderId) ||
-        !accounts_.isUserActive(transaction, recipientId)) {
-        return std::unexpected(Error::UserNotFound);
+    if (senderId == recipientId || !(co_await accounts_.isUserActive(transaction, senderId)) ||
+        !(co_await accounts_.isUserActive(transaction, recipientId))) {
+        co_return std::unexpected(Error::UserNotFound);
     }
 
     if (input.replyToMessageId) {
-        if (auto chat = chats_.findDirectChat(transaction, senderId, recipientId)) {
-            return *chat;
+        if (auto chat = co_await chats_.findDirectChat(transaction, senderId, recipientId)) {
+            co_return *chat;
         }
-        return std::unexpected(Error::ResourceNotFound);
+        co_return std::unexpected(Error::ResourceNotFound);
     }
-    return chats_.getOrCreateDirectChat(transaction, senderId, recipientId);
+    co_return co_await chats_.getOrCreateDirectChat(transaction, senderId, recipientId);
 }
 
-std::expected<SendMessageResult, Error> SendMessageUseCase::operator()(UserId senderId, const SendMessageInput& input,
-                                                                      ConnectionId origin) const
+drogon::Task<std::expected<SendMessageResult, Error>> SendMessageUseCase::operator()(
+    UserId senderId, const SendMessageInput& input, ConnectionId origin) const
 {
     if (const auto error = validateInput(senderId, input)) {
-        return std::unexpected(*error);
+        co_return std::unexpected(*error);
     }
 
-    auto transaction = transactions_.begin();
-    messages_.lockIdempotencyKey(*transaction, senderId, input.idempotencyKey);
-    if (const auto saved = messages_.findByIdempotencyKey(*transaction, senderId, input.idempotencyKey)) {
-        const auto chat = chats_.findById(*transaction, saved->chatId);
+    auto transaction = co_await transactions_.begin();
+    co_await messages_.lockIdempotencyKey(*transaction, senderId, input.idempotencyKey);
+    if (const auto saved = co_await messages_.findByIdempotencyKey(*transaction, senderId, input.idempotencyKey)) {
+        const auto chat = co_await chats_.findById(*transaction, saved->chatId);
         if (!chat) {
-            return std::unexpected(Error::InternalServerError);
+            co_return std::unexpected(Error::InternalServerError);
         }
-        transaction->commit();
-        return SendMessageResult{saved->id, saved->createdAt, chat->id, chat->type};
+        co_await transaction->commit();
+        co_return SendMessageResult{saved->id, saved->createdAt, chat->id, chat->type};
     }
 
-    const auto chat = resolveChat(*transaction, senderId, input);
+    const auto chat = co_await resolveChat(*transaction, senderId, input);
     if (!chat) {
-        return std::unexpected(chat.error());
+        co_return std::unexpected(chat.error());
     }
 
     MessageToInsert draft{
@@ -123,33 +122,32 @@ std::expected<SendMessageResult, Error> SendMessageUseCase::operator()(UserId se
     };
     std::optional<Message> replyTo;
     if (input.replyToMessageId) {
-        replyTo = messages_.findByIdInChat(*transaction, chat->id, *input.replyToMessageId);
+        replyTo = co_await messages_.findByIdInChat(*transaction, chat->id, *input.replyToMessageId);
         if (!replyTo) {
-            return std::unexpected(Error::ResourceNotFound);
+            co_return std::unexpected(Error::ResourceNotFound);
         }
         if (replyTo->deletedAt) {
             replyTo->body.clear();
         }
-    } 
-    else if (input.forwardedFromMessageId) {
-        auto source = messages_.findByIdForMember(*transaction, *input.forwardedFromMessageId, senderId);
+    } else if (input.forwardedFromMessageId) {
+        auto source = co_await messages_.findByIdForMember(*transaction, *input.forwardedFromMessageId, senderId);
         if (!source || source->deletedAt) {
-            return std::unexpected(Error::ResourceNotFound);
+            co_return std::unexpected(Error::ResourceNotFound);
         }
         draft.body = std::move(source->body);
         draft.forwardedFromMessageId = source->id;
         draft.forwardedFromSenderId = source->forwardedFromSenderId.value_or(source->senderId);
     }
 
-    const auto message = messages_.insert(*transaction, draft);
-    chats_.updateActivity(*transaction, chat->id, message.createdAt);
-    const auto memberIds = chats_.findMemberIds(*transaction, chat->id);
+    const auto message = co_await messages_.insert(*transaction, draft);
+    co_await chats_.updateActivity(*transaction, chat->id, message.createdAt);
+    const auto memberIds = co_await chats_.findMemberIds(*transaction, chat->id);
     const SendMessageResult result{message.id, message.createdAt, chat->id, chat->type};
 
-    transaction->commit();
+    co_await transaction->commit();
     transaction.reset();
     realtimeGateway_.publishNewMessage(memberIds, message, replyTo, origin);
-    return result;
+    co_return result;
 }
 
 } // конец Coo

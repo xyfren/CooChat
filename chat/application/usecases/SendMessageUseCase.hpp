@@ -19,13 +19,13 @@ public:
                        const IMessageRepository& messages, const IAccountsFacade& accounts,
                        IRealtimeGateway& realtimeGateway);
 
-    std::expected<SendMessageResult, Common::Error> operator()(UserId senderId, const SendMessageInput& input,
+    drogon::Task<std::expected<SendMessageResult, Common::Error>> operator()(UserId senderId, const SendMessageInput& input,
                                                                ConnectionId origin) const;
 
 private:
     static std::optional<Common::Error> validateInput(UserId senderId, const SendMessageInput& input);
 
-    std::expected<Chat, Common::Error> resolveChat(Common::ITransaction& transaction, UserId senderId,
+    drogon::Task<std::expected<Chat, Common::Error>> resolveChat(Common::ITransaction& transaction, UserId senderId,
                                                   const SendMessageInput& input) const;
 
     Common::ITransactionManager& transactions_;

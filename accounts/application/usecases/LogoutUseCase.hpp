@@ -1,7 +1,7 @@
 #pragma once
 
 #include "accounts/application/services/AuthService.hpp"
-#include "accounts/domain/repositories/ISessionRepository.hpp"
+#include "accounts/application/ports/repositories/ISessionRepository.hpp"
 #include "common/Error.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
@@ -17,17 +17,17 @@ public:
     {
     }
 
-    std::expected<void, Common::Error> operator()(std::string_view token) const
+    drogon::Task<std::expected<void, Common::Error>> operator()(std::string_view token) const
     {
         const auto digest = authService_.hashToken(token);
         if (!digest) {
-            return std::unexpected(Common::Error::InvalidSession);
+            co_return std::unexpected(Common::Error::InvalidSession);
         }
 
-        auto transaction = transactions_.begin();
-        sessions_.deleteSession(*transaction, *digest);
-        transaction->commit();
-        return {};
+        auto transaction = co_await transactions_.begin();
+        co_await sessions_.deleteSession(*transaction, *digest);
+        co_await transaction->commit();
+        co_return std::expected<void, Common::Error>{};
     }
 
 private:

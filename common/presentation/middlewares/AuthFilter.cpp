@@ -67,7 +67,7 @@ drogon::Task<drogon::HttpResponsePtr> AuthFilter::doFilter(const drogon::HttpReq
         co_return httpErrorResponse(*request, Error::InvalidSession);
     }
 
-    const auto userId = accounts_.verifySession(token);
+    const auto userId = co_await accounts_.verifySession(token);
     if (!userId) {
         co_return httpErrorResponse(*request, userId.error());
     }

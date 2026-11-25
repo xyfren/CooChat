@@ -8,6 +8,7 @@
 #include "common/Error.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
+#include <drogon/utils/coroutine.h>
 #include <glaze/util/parse.hpp>
 #include <sodium.h>
 
@@ -131,19 +132,19 @@ public:
         return hashSecret(secret);
     }
 
-    std::expected<UserId, Common::Error> verifySession(std::string_view token) const
+    drogon::Task<std::expected<UserId, Common::Error>> verifySession(std::string_view token) const
     {
         const auto digest = hashToken(token);
         if (!digest) {
-            return std::unexpected(Common::Error::InvalidSession);
+            co_return std::unexpected(Common::Error::InvalidSession);
         }
 
         auto transaction = transactions_.begin(Common::TransactionMode::ReadOnly);
         const auto userId = sessions_.findSession(*transaction, *digest);
         if (!userId || !users_.isActive(*transaction, *userId)) {
-            return std::unexpected(Common::Error::InvalidSession);
+            co_return std::unexpected(Common::Error::InvalidSession);
         }
-        return *userId;
+        co_return *userId;
     }
 
 private:

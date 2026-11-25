@@ -13,7 +13,7 @@ public:
     {
     }
 
-    std::expected<UserId, Common::Error> verifySession(
+    drogon::Task<std::expected<UserId, Common::Error>> verifySession(
         std::string_view token) const override
     {
         return authService_.verifySession(token);

@@ -12,12 +12,12 @@
 #include "common/database/PostgresDatabase.hpp"
 #include "common/database/transaction/PqTransactionManager.hpp"
 #include "common/presentation/controllers/HealthController.hpp"
+#include "common/presentation/error/HttpErrorResponse.hpp"
 #include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/middlewares/RequestFilter.hpp"
 
 #include <drogon/HttpAppFramework.h>
 #include <pqxx/except>
-#include <trantor/utils/ConcurrentTaskQueue.h>
 #include <trantor/utils/Logger.h>
 
 #include <cstdint>
@@ -38,6 +38,10 @@ static int run() try
     if (std::filesystem::exists("config.json")) {
         app.loadConfigFile("config.json");
     }
+    app.setExceptionHandler([](const std::exception&, const drogon::HttpRequestPtr& request, auto&& respond) {
+        LOG_ERROR << "Не получилось обработать HTTP-запрос: " << request->path();
+        respond(Common::httpErrorResponse(*request, Common::Error::InternalServerError));
+    });
 
     PostgresDatabase database(app.getCustomConfig()["database_url"].asString(), 2);
     PqTransactionManager txManager(database);
@@ -49,7 +53,6 @@ static int run() try
     const LoginUseCase login(txManager, usersRepository, credentials, authService);
     const LogoutUseCase logout(txManager, sessions, authService);
     const AccountsFacade accountsFacade(authService, usersRepository);
-    trantor::ConcurrentTaskQueue authWorkers(2, "auth");
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(
         app.getLoop(), Common::RequestFilter::RouteLimits{
@@ -57,9 +60,8 @@ static int run() try
             {AuthController::loginPath, 10},
         });
     auto authFilter = std::make_shared<Common::AuthFilter>(
-        authWorkers, accountsFacade, app.getCustomConfig()["web_origin"].asString());
-    auto authController = std::make_shared<AuthController>(
-        registerUser, login, logout, authWorkers);
+        accountsFacade, app.getCustomConfig()["web_origin"].asString());
+    auto authController = std::make_shared<AuthController>(registerUser, login, logout);
 
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
@@ -75,7 +77,6 @@ static int run() try
         LOG_INFO << "Проверка состояния доступна по адресу " << baseUrl << healthPath;
     });
     app.run();
-    authWorkers.stop();
     return EXIT_SUCCESS;
 } catch (const pqxx::broken_connection&) {
     LOG_ERROR << "Не получилось подключиться к PostgreSQL";

@@ -6,10 +6,9 @@
 #include "common/presentation/middlewares/RequestFilter.hpp"
 
 #include <drogon/HttpController.h>
-#include <trantor/utils/ConcurrentTaskQueue.h>
+#include <drogon/utils/coroutine.h>
 
 #include <expected>
-#include <functional>
 
 namespace Coo {
 
@@ -40,7 +39,7 @@ public:
     static constexpr char loginPath[] = "/api/v1/auth/login";
 
     AuthController(const RegisterUserUseCase& registerUser, const LoginUseCase& login,
-                   const LogoutUseCase& logout, trantor::ConcurrentTaskQueue& workers);
+                   const LogoutUseCase& logout);
 
     METHOD_LIST_BEGIN
         const auto& requestFilter = Common::RequestFilter::classTypeName();
@@ -52,17 +51,14 @@ public:
                       requestFilter, authFilter);
     METHOD_LIST_END
 
-    using Respond = std::function<void(const drogon::HttpResponsePtr&)>;
-
-    void registerUser(const drogon::HttpRequestPtr& request, Respond&& respond, RegisterRequest&& body);
-    void login(const drogon::HttpRequestPtr& request, Respond&& respond, LoginRequest&& body);
-    void logout(const drogon::HttpRequestPtr& request, Respond&& respond);
+    drogon::Task<drogon::HttpResponsePtr> registerUser(drogon::HttpRequestPtr request, RegisterRequest body);
+    drogon::Task<drogon::HttpResponsePtr> login(drogon::HttpRequestPtr request, LoginRequest body);
+    drogon::Task<drogon::HttpResponsePtr> logout(drogon::HttpRequestPtr request);
 
 private:
     const RegisterUserUseCase& registerUser_;
     const LoginUseCase& login_;
     const LogoutUseCase& logout_;
-    trantor::ConcurrentTaskQueue& workers_;
 };
 
 } // конец Coo

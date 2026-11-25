@@ -3,7 +3,6 @@
 #include "common/UserId.hpp"
 
 #include <drogon/HttpFilter.h>
-#include <trantor/utils/ConcurrentTaskQueue.h>
 
 #include <optional>
 #include <string>
@@ -22,12 +21,11 @@ struct AuthenticatedSession {
     std::string token;
 };
 
-class AuthFilter final : public drogon::HttpFilter<AuthFilter, false> {
+class AuthFilter final : public drogon::HttpCoroFilter<AuthFilter, false> {
 public:
-    AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts, std::string webOrigin);
+    AuthFilter(const IAccountsFacade& accounts, std::string webOrigin);
 
-    void doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
-                  drogon::FilterChainCallback&& next) override;
+    drogon::Task<drogon::HttpResponsePtr> doFilter(const drogon::HttpRequestPtr& request) override;
 
     static const std::optional<AuthenticatedSession>&
     session(const drogon::HttpRequest& request);
@@ -35,7 +33,6 @@ public:
 private:
     std::string_view sessionToken(const drogon::HttpRequest& request) const;
 
-    trantor::ConcurrentTaskQueue& workers_;
     const IAccountsFacade& accounts_;
     const std::string webOrigin_;
 };

@@ -3,11 +3,7 @@
 #include "accounts/IAccountsFacade.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
 
-#include <trantor/utils/Logger.h>
-
 #include <algorithm>
-#include <exception>
-#include <expected>
 #include <string_view>
 #include <utility>
 
@@ -37,8 +33,8 @@ std::string_view bearerToken(const drogon::HttpRequest& request)
 
 } // конец безымянного пространства имён
 
-AuthFilter::AuthFilter(trantor::ConcurrentTaskQueue& workers, const IAccountsFacade& accounts, std::string webOrigin)
-    : workers_(workers), accounts_(accounts), webOrigin_(std::move(webOrigin))
+AuthFilter::AuthFilter(const IAccountsFacade& accounts, std::string webOrigin)
+    : accounts_(accounts), webOrigin_(std::move(webOrigin))
 {
 }
 
@@ -60,44 +56,24 @@ const std::optional<AuthenticatedSession>& AuthFilter::session(const drogon::Htt
     return request.attributes()->get<std::optional<AuthenticatedSession>>(sessionKey);
 }
 
-void AuthFilter::doFilter(const drogon::HttpRequestPtr& request, drogon::FilterCallback&& reject,
-                          drogon::FilterChainCallback&& next)
+drogon::Task<drogon::HttpResponsePtr> AuthFilter::doFilter(const drogon::HttpRequestPtr& request)
 {
     if (request->method() == drogon::Options) {
-        next();
-        return;
+        co_return nullptr;
     }
 
     const auto token = sessionToken(*request);
     if (token.empty()) {
-        reject(httpErrorResponse(*request, Error::InvalidSession));
-        return;
-    }
-    if (workers_.getTaskCount() >= 64) {
-        reject(httpErrorResponse(*request, Error::AuthBusy));
-        return;
+        co_return httpErrorResponse(*request, Error::InvalidSession);
     }
 
-    workers_.runTaskInQueue([this, request, token = std::string(token),
-                             reject = std::move(reject), next = std::move(next)]() mutable {
-        std::expected<UserId, Error> result;
-        try {
-            result = accounts_.verifySession(token);
-            if (result) {
-                request->attributes()->insert(
-                    sessionKey, std::optional{AuthenticatedSession{*result, std::move(token)}});
-            }
-        } catch (const std::exception&) {
-            LOG_ERROR << "Не получилось проверить сессию";
-            result = std::unexpected(Error::InternalServerError);
-        }
+    const auto userId = accounts_.verifySession(token);
+    if (!userId) {
+        co_return httpErrorResponse(*request, userId.error());
+    }
 
-        if (!result) {
-            reject(httpErrorResponse(*request, result.error()));
-            return;
-        }
-        next();
-    });
+    request->attributes()->insert(sessionKey, std::optional{AuthenticatedSession{*userId, std::string(token)}});
+    co_return nullptr;
 }
 
 } // конец Coo::Common

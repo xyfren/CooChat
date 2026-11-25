@@ -6,9 +6,7 @@
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
 #include "common/presentation/dtos/Dto.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
-#include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
-#include "common/presentation/utils/RunUseCase.hpp"
 
 #include <drogon/Cookie.h>
 
@@ -32,8 +30,6 @@ Coo::LoginRequest fromRequest(const HttpRequest& request)
 } // конец drogon
 
 namespace Coo {
-
-static constexpr Common::UseCaseQueueOptions authQueueOptions{64, Common::Error::AuthBusy};
 
 static drogon::Cookie makeWsSessionCookie(std::string token)
 {
@@ -64,44 +60,53 @@ static drogon::HttpResponsePtr logoutResponse()
 }
 
 AuthController::AuthController(const RegisterUserUseCase& registerUser, const LoginUseCase& login,
-                               const LogoutUseCase& logout, trantor::ConcurrentTaskQueue& workers)
-    : registerUser_(registerUser), login_(login), logout_(logout), workers_(workers)
+                               const LogoutUseCase& logout)
+    : registerUser_(registerUser), login_(login), logout_(logout)
 {
 }
 
-void AuthController::registerUser(const drogon::HttpRequestPtr& request, Respond&& respond,
-                                  RegisterRequest&& body)
-{
-    if (!body) {
-        respond(Common::httpErrorResponse(*request, body.error()));
-        return;
-    }
-
-    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
-                       registerUser_, std::move(*body), sessionResponse);
-}
-
-void AuthController::login(const drogon::HttpRequestPtr& request, Respond&& respond, LoginRequest&& body)
+drogon::Task<drogon::HttpResponsePtr> AuthController::registerUser(drogon::HttpRequestPtr request,
+                                                                 RegisterRequest body)
 {
     if (!body) {
-        respond(Common::httpErrorResponse(*request, body.error()));
-        return;
+        co_return Common::httpErrorResponse(*request, body.error());
     }
 
-    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
-                       login_, std::move(*body), sessionResponse);
+    auto session = registerUser_(*body);
+    if (!session) {
+        co_return Common::httpErrorResponse(*request, session.error());
+    }
+
+    co_return sessionResponse(std::move(*session));
 }
 
-void AuthController::logout(const drogon::HttpRequestPtr& request, Respond&& respond)
+drogon::Task<drogon::HttpResponsePtr> AuthController::login(drogon::HttpRequestPtr request, LoginRequest body)
+{
+    if (!body) {
+        co_return Common::httpErrorResponse(*request, body.error());
+    }
+
+    auto session = login_(*body);
+    if (!session) {
+        co_return Common::httpErrorResponse(*request, session.error());
+    }
+
+    co_return sessionResponse(std::move(*session));
+}
+
+drogon::Task<drogon::HttpResponsePtr> AuthController::logout(drogon::HttpRequestPtr request)
 {
     const auto& session = Common::AuthFilter::session(*request);
     if (!session) {
-        respond(Common::httpErrorResponse(*request, Common::Error::InvalidSession));
-        return;
+        co_return Common::httpErrorResponse(*request, Common::Error::InvalidSession);
     }
 
-    Common::runUseCase(workers_, authQueueOptions, request, std::move(respond),
-                       logout_, session->token, logoutResponse);
+    const auto result = logout_(session->token);
+    if (!result) {
+        co_return Common::httpErrorResponse(*request, result.error());
+    }
+
+    co_return logoutResponse();
 }
 
 } // конец Coo

@@ -7,8 +7,12 @@
 #include "accounts/database/repository/SessionRepository.hpp"
 #include "accounts/database/repository/UsersRepository.hpp"
 #include "accounts/presentation/controllers/AuthController.hpp"
+#include "chat/application/usecases/SendMessageUseCase.hpp"
+#include "chat/database/repository/ChatRepository.hpp"
+#include "chat/database/repository/MessageRepository.hpp"
 #include "chat/presentation/websocket/ChatWsGateway.hpp"
 #include "chat/presentation/websocket/ChatWsRoutes.hpp"
+#include "chat/presentation/websocket/WsRealtimeGateway.hpp"
 #include "common/database/PostgresDatabase.hpp"
 #include "common/presentation/controllers/HealthController.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
@@ -36,6 +40,7 @@ static int run() try
     if (std::filesystem::exists("config.json")) {
         app.loadConfigFile("config.json");
     }
+    app.setClientMaxWebSocketMessageSize(16 * 1024);
     app.setExceptionHandler([](const std::exception&, const drogon::HttpRequestPtr& request, auto&& respond) {
         LOG_ERROR << "Не получилось обработать HTTP-запрос: " << request->path();
         respond(Common::httpErrorResponse(*request, Common::Error::InternalServerError));
@@ -50,11 +55,17 @@ static int run() try
     const LoginUseCase login(database, usersRepository, credentials, authService);
     const LogoutUseCase logout(database, sessions, authService);
     const AccountsFacade accountsFacade(authService, usersRepository);
+    const ChatRepository chats;
+    const MessageRepository messages;
+    WsHub hub;
+    WsRealtimeGateway realtime(hub);
+    const SendMessageUseCase sendMessage(database, chats, messages, accountsFacade, realtime);
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(
         app.getLoop(), Common::RequestFilter::RouteLimits{
             {AuthController::registerPath, 3},
             {AuthController::loginPath, 10},
+            {"/ws", 30},
         });
     auto authFilter = std::make_shared<Common::AuthFilter>(
         accountsFacade, app.getCustomConfig()["web_origin"].asString());
@@ -63,7 +74,7 @@ static int run() try
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
     app.registerController(authController);
-    app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter()));
+    app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub));
 
     registerHealthEndpoint(app);
     app.addListener(listenAddress, listenPort);

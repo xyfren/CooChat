@@ -24,6 +24,7 @@ add_executable(coochat
     chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp
     chat/presentation/websocket/WsMessageRouter.cpp
+    chat/presentation/websocket/WsRealtimeGateway.cpp
     chat/presentation/websocket/handlers/SendMessageHandler.cpp
     common/presentation/controllers/HealthController.cpp
     common/presentation/error/HttpErrorResponse.cpp

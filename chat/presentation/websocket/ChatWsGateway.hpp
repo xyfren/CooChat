@@ -11,7 +11,7 @@ namespace Coo {
 
 class ChatWsGateway final : public drogon::WebSocketCoroController<ChatWsGateway, false> {
 public:
-    explicit ChatWsGateway(WsMessageRouter router);
+    ChatWsGateway(WsMessageRouter router, WsHub& hub);
 
     WS_CORO_PATH_LIST_BEGIN
         WS_CORO_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(), Common::AuthFilter::classTypeName());
@@ -25,7 +25,7 @@ public:
 
 private:
     WsMessageRouter router_;
-    WsHub hub_;
+    WsHub& hub_;
 };
 
 } // конец Coo

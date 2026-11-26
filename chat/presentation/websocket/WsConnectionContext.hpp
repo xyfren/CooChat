@@ -1,6 +1,6 @@
 #pragma once
 
-#include "common/UserId.hpp"
+#include "chat/application/ports/IRealtimeGateway.hpp"
 
 #include <string>
 
@@ -8,6 +8,7 @@ namespace Coo {
 
 struct WsConnectionContext {
     UserId userId;
+    ConnectionId connectionId;
     std::string acceptLanguage;
 };
 

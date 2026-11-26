@@ -32,7 +32,7 @@ void sendResponse(drogon::WebSocketConnection& connection, const WsResponse& res
 
 } // конец безымянного пространства имён
 
-ChatWsGateway::ChatWsGateway(WsMessageRouter router) : router_(std::move(router))
+ChatWsGateway::ChatWsGateway(WsMessageRouter router, WsHub& hub) : router_(std::move(router)), hub_(hub)
 {
 }
 
@@ -43,32 +43,26 @@ drogon::Task<> ChatWsGateway::handleNewConnectionCoro(const drogon::HttpRequestP
         co_return;
     }
 
-    const auto& session = Common::AuthFilter::session(*request);
-    if (!session) {
-        connection->shutdown(drogon::CloseCode::kViolation);
-        co_return;
-    }
-
-    connection->setContext(std::make_shared<WsConnectionContext>(WsConnectionContext{
-        .userId = session->userId,
+    // cессию уже подтвердил AuthFilter маршрута
+    const auto& session = *Common::AuthFilter::session(*request);
+    auto context = std::make_shared<WsConnectionContext>(WsConnectionContext{
+        .userId = session.userId,
+        .connectionId = 0,
         .acceptLanguage = request->getHeader("Accept-Language"),
-    }));
-    hub_.add(session->userId, connection);
+    });
+    context->connectionId = hub_.add(session.userId, connection);
+    connection->setContext(std::move(context));
 } catch (...) {
     LOG_ERROR << "Не получилось зарегистрировать подключение WebSocket";
-    if (connection->connected()) {
-        connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
-    }
+    connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
 }
 
-drogon::Task<> ChatWsGateway::handleConnectionClosedCoro(const drogon::WebSocketConnectionPtr& connection) try
+drogon::Task<> ChatWsGateway::handleConnectionClosedCoro(const drogon::WebSocketConnectionPtr& connection)
 {
     if (const auto context = connection->getContext<WsConnectionContext>()) {
-        hub_.remove(context->userId, connection);
+        hub_.remove(context->userId, context->connectionId);
     }
     co_return;
-} catch (...) {
-    LOG_ERROR << "Не получилось удалить подключение WebSocket";
 }
 
 drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnectionPtr& connection,
@@ -108,9 +102,7 @@ drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnec
     }
 } catch (...) {
     LOG_ERROR << "Не получилось обработать сообщение WebSocket";
-    if (connection->connected()) {
-        connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
-    }
+    connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
 }
 
 } // конец Coo

@@ -18,6 +18,7 @@ enum class Error {
     MissingRequiredFields,
     InvalidFieldType,
     InvalidFieldValue,
+    InvalidParam,
     InvalidRequestId,
     InvalidWsRequestId,
     UnknownRequestType,

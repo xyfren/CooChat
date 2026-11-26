@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chat/application/dtos/ChatListItem.hpp"
 #include "chat/domain/models/Chat.hpp"
 #include "common/TimePoint.hpp"
 #include "common/UserId.hpp"
@@ -15,6 +16,8 @@ namespace Coo {
 class IChatRepository {
 public:
     virtual ~IChatRepository() = default;
+
+    virtual drogon::Task<std::vector<ChatListItem>> findUserChats(Common::ITransaction& transaction, UserId userId, std::uint32_t limit, std::int64_t offset) const = 0;
 
     virtual drogon::Task<std::optional<Chat>> findById(Common::ITransaction& transaction, ChatId chatId) const = 0;
     

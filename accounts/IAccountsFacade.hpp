@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UserProfile.hpp"
 #include "common/Error.hpp"
 #include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"
@@ -7,7 +8,9 @@
 #include <drogon/utils/coroutine.h>
 
 #include <expected>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace Coo {
 
@@ -19,6 +22,10 @@ public:
         std::string_view token) const = 0;
 
     virtual drogon::Task<bool> isUserActive(Common::ITransaction& transaction, UserId userId) const = 0;
+
+    // один элемент на каждый входной ID, в том же порядке
+    virtual drogon::Task<std::vector<UserProfile>> findProfiles(
+        Common::ITransaction& transaction, std::span<const UserId> userIds) const = 0;
 };
 
 } // конец Coo

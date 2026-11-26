@@ -6,6 +6,8 @@ namespace Coo {
 
 class ChatRepository final : public IChatRepository {
 public:
+    drogon::Task<std::vector<ChatListItem>> findUserChats(Common::ITransaction& transaction, UserId userId, std::uint32_t limit, std::int64_t offset) const override;
+
     drogon::Task<std::optional<Chat>> findById(Common::ITransaction& transaction, ChatId chatId) const override;
 
     drogon::Task<std::optional<Chat>> findForMember(

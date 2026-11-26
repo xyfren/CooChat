@@ -46,6 +46,8 @@ static ErrorTranslation errorTranslation(Error error)
             return {"INVALID_FIELD_TYPE", "Invalid field type", "Недопустимый тип поля"};
         case InvalidFieldValue:
             return {"INVALID_FIELD_VALUE", "Invalid field value", "Недопустимое значение поля"};
+        case InvalidParam:
+            return {"INVALID_PARAM", "Invalid request parameter", "Некорректный параметр запроса"};
         case InvalidRequestId:
             return {"INVALID_REQUEST_ID", "Missing or invalid X-Request-ID", "Отсутствует или некорректен X-Request-ID"};
         case InvalidWsRequestId:

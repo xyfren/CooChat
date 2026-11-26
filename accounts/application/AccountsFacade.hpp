@@ -24,6 +24,12 @@ public:
         return users_.isActive(transaction, userId);
     }
 
+    drogon::Task<std::vector<UserProfile>> findProfiles(
+        Common::ITransaction& transaction, std::span<const UserId> userIds) const override
+    {
+        return users_.findProfiles(transaction, userIds);
+    }
+
 private:
     const AuthService& authService_;
     const IUsersRepository& users_;

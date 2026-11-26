@@ -26,6 +26,38 @@ static std::optional<Chat> readChat(const drogon::orm::Result& rows)
     throw std::runtime_error("Неизвестный тип чата в БД");
 }
 
+drogon::Task<std::vector<ChatListItem>> ChatRepository::findUserChats(
+    Common::ITransaction& transaction, UserId userId, std::uint32_t limit, std::int64_t offset) const
+{
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto rows = co_await native.execSqlCoro(R"(
+        SELECT c.id, c.type, COALESCE(c.name, '') AS name,
+               COALESCE(c.avatar_url, '') AS avatar_url,
+               CASE WHEN c.type = 'direct' THEN
+                   CASE WHEN c.direct_user_low_id = $1
+                       THEN c.direct_user_high_id ELSE c.direct_user_low_id END
+               END AS peer_id
+        FROM public.chats AS c
+        JOIN public.members AS m ON m.chat_id = c.id
+        WHERE m.user_id = $1
+        ORDER BY c.updated_at DESC, c.id DESC
+        LIMIT $2 OFFSET $3
+    )", userId, static_cast<std::int64_t>(limit), offset);
+
+    std::vector<ChatListItem> chats;
+    chats.reserve(rows.size());
+    for (const auto row : rows) {
+        chats.push_back({
+            .id = row["id"].as<ChatId>(),
+            .type = row["type"].as<std::string>() == "direct" ? Chat::Type::Direct : Chat::Type::Group,
+            .name = row["name"].as<std::string>(),
+            .avatarUrl = row["avatar_url"].as<std::string>(),
+            .peerId = row["peer_id"].isNull() ? std::nullopt : std::optional{row["peer_id"].as<UserId>()},
+        });
+    }
+    co_return chats;
+}
+
 drogon::Task<std::optional<Chat>> ChatRepository::findById(Common::ITransaction& transaction, ChatId chatId) const
 {
     auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();

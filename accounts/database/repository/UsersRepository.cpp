@@ -27,4 +27,37 @@ drogon::Task<bool> UsersRepository::isActive(Common::ITransaction& transaction, 
     )", userId)).empty();
 }
 
+drogon::Task<std::vector<UserProfile>> UsersRepository::findProfiles(
+    Common::ITransaction& transaction, std::span<const UserId> userIds) const
+{
+    std::vector<UserProfile> profiles;
+    if (userIds.empty()) {
+        co_return profiles;
+    }
+
+    std::string ids = "{";
+    for (const auto userId : userIds) {
+        if (ids.size() > 1) {
+            ids += ',';
+        }
+        ids += std::to_string(userId);
+    }
+    ids += '}';
+
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto rows = co_await native.execSqlCoro(R"(
+        SELECT COALESCE(u.id, 0) AS id, COALESCE(u.username, '') AS username,
+               COALESCE(u.avatar_url, '') AS avatar_url
+        FROM unnest($1::bigint[]) WITH ORDINALITY AS requested(id, ord)
+        LEFT JOIN public.users AS u ON u.id = requested.id
+        ORDER BY requested.ord
+    )", ids);
+    profiles.reserve(rows.size());
+    for (const auto row : rows) {
+        profiles.push_back({row["id"].as<UserId>(), row["username"].as<std::string>(),
+                            row["avatar_url"].as<std::string>()});
+    }
+    co_return profiles;
+}
+
 } // конец Coo

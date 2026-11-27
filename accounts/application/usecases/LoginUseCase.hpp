@@ -44,7 +44,9 @@ private:
     drogon::Task<std::optional<Credentials>> findCredentials(std::string_view username) const
     {
         auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
-        co_return co_await credentials_.findByUsername(*transaction, username);
+        auto credentials = co_await credentials_.findByUsername(*transaction, username);
+        co_await transaction->commit();
+        co_return credentials;
     }
 
     Common::ITransactionManager& transactions_;

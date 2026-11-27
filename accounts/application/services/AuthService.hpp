@@ -134,6 +134,7 @@ public:
         if (!userId || !(co_await users_.isActive(*transaction, *userId))) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
+        co_await transaction->commit();
         co_return AuthenticatedSession{*userId, *hash};
     }
 

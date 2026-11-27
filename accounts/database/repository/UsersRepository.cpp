@@ -38,6 +38,23 @@ drogon::Task<bool> UsersRepository::isActive(Common::ITransaction& transaction, 
     )", userId)).empty();
 }
 
+drogon::Task<std::optional<UserProfile>> UsersRepository::findActiveProfileById(
+    Common::ITransaction& transaction, UserId userId) const
+{
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto rows = co_await native.execSqlCoro(R"(
+        SELECT id, username, COALESCE(avatar_url, '') AS avatar_url
+        FROM public.users WHERE id = $1 AND is_active
+    )", userId);
+
+    if (rows.empty()) {
+        co_return std::nullopt;
+    }
+    const auto row = rows.front();
+    co_return UserProfile{row["id"].as<UserId>(), row["username"].as<std::string>(),
+                          row["avatar_url"].as<std::string>()};
+}
+
 drogon::Task<std::vector<UserProfile>> UsersRepository::findProfiles(
     Common::ITransaction& transaction, std::span<const UserId> userIds) const
 {

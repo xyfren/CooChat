@@ -1,6 +1,7 @@
 #include "UsersController.hpp"
 
 #include "accounts/application/dtos/UsersResponseDto.hpp"
+#include "accounts/application/usecases/GetCurrentUserUseCase.hpp"
 #include "accounts/application/usecases/SearchUsersUseCase.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
@@ -32,6 +33,17 @@ drogon::Task<drogon::HttpResponsePtr> UsersController::search(drogon::HttpReques
     for (auto& user : users) {
         dto.success.users.push_back({std::to_string(user.id), std::move(user.username), std::move(user.avatarUrl)});
     }
+    co_return Common::jsonResponse(drogon::k200OK, dto);
+}
+
+drogon::Task<drogon::HttpResponsePtr> UsersController::getCurrentUser(drogon::HttpRequestPtr request)
+{
+    auto user = co_await getCurrentUser_(Common::AuthFilter::session(*request)->userId);
+    if (!user) {
+        co_return Common::httpErrorResponse(*request, user.error());
+    }
+
+    CurrentUserResponseDto dto{{std::to_string(user->id), std::move(user->username), std::move(user->avatarUrl)}};
     co_return Common::jsonResponse(drogon::k200OK, dto);
 }
 

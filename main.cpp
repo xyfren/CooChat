@@ -2,6 +2,7 @@
 #include "accounts/application/services/AuthService.hpp"
 #include "accounts/application/usecases/LoginUseCase.hpp"
 #include "accounts/application/usecases/LogoutUseCase.hpp"
+#include "accounts/application/usecases/GetCurrentUserUseCase.hpp"
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
 #include "accounts/application/usecases/SearchUsersUseCase.hpp"
 #include "accounts/database/repository/CredentialsRepository.hpp"
@@ -59,6 +60,7 @@ static int run() try
     const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService);
     const LoginUseCase login(database, usersRepository, credentials, authService);
     const SearchUsersUseCase searchUsers(database, usersRepository);
+    const GetCurrentUserUseCase getCurrentUser(database, usersRepository);
     const AccountsFacade accountsFacade(authService, usersRepository);
     const ChatRepository chats;
     const MessageRepository messages;
@@ -83,7 +85,7 @@ static int run() try
     app.registerFilter(authFilter);
     app.registerFilter(wsHandshakeFilter);
     app.registerController(authController);
-    app.registerController(std::make_shared<UsersController>(searchUsers));
+    app.registerController(std::make_shared<UsersController>(searchUsers, getCurrentUser));
     app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));
     app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub));
 

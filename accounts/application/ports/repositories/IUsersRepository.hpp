@@ -22,6 +22,9 @@ public:
     
     virtual drogon::Task<bool> isActive(Common::ITransaction& transaction, UserId userId) const = 0;
 
+    virtual drogon::Task<std::optional<UserProfile>> findActiveProfileById(
+        Common::ITransaction& transaction, UserId userId) const = 0;
+
     virtual drogon::Task<std::vector<UserProfile>> findProfiles(
         Common::ITransaction& transaction, std::span<const UserId> userIds) const = 0;
 

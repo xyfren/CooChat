@@ -19,4 +19,8 @@ struct UserSearchResponseDto {
     Success success;
 };
 
+struct CurrentUserResponseDto {
+    UserProfileDto success;
+};
+
 } // конец Coo

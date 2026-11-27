@@ -20,8 +20,6 @@ public:
         Common::ITransaction& transaction, UserId senderId, UserId recipientId) const override;
 
     drogon::Task<std::vector<UserId>> findMemberIds(Common::ITransaction& transaction, ChatId chatId) const override;
-
-    drogon::Task<> updateActivity(Common::ITransaction& transaction, ChatId chatId, TimePoint createdAt) const override;
 };
 
 } // конец Coo

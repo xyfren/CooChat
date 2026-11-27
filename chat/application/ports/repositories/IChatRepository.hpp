@@ -2,7 +2,6 @@
 
 #include "chat/application/dtos/ChatListItem.hpp"
 #include "chat/domain/models/Chat.hpp"
-#include "common/TimePoint.hpp"
 #include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"
 
@@ -22,16 +21,13 @@ public:
     virtual drogon::Task<std::optional<Chat>> findById(Common::ITransaction& transaction, ChatId chatId) const = 0;
     
     virtual drogon::Task<std::optional<Chat>> findForMember(Common::ITransaction& transaction, ChatId chatId, UserId userId) const = 0;
-    
+
     virtual drogon::Task<std::optional<Chat>> findDirectChat(Common::ITransaction& transaction, UserId firstUserId, UserId secondUserId) const = 0;
 
     // при создании диалога добавляет обоих участников в той же транзакции
     virtual drogon::Task<Chat> getOrCreateDirectChat(Common::ITransaction& transaction, UserId senderId, UserId recipientId) const = 0;
 
     virtual drogon::Task<std::vector<UserId>> findMemberIds(Common::ITransaction& transaction, ChatId chatId) const = 0;
-
-    // сохраняет более позднее время активности при параллельных отправках
-    virtual drogon::Task<> updateActivity(Common::ITransaction& transaction, ChatId chatId, TimePoint createdAt) const = 0;
 };
 
 } // конец Coo

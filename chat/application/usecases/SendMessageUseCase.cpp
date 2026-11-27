@@ -140,7 +140,6 @@ drogon::Task<std::expected<SendMessageResult, Error>> SendMessageUseCase::operat
     }
 
     const auto message = co_await messages_.insert(*transaction, draft);
-    co_await chats_.updateActivity(*transaction, chat->id, message.createdAt);
     const auto memberIds = co_await chats_.findMemberIds(*transaction, chat->id);
     const SendMessageResult result{message.id, message.createdAt, chat->id, chat->type};
 

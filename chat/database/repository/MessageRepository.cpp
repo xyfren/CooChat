@@ -88,11 +88,19 @@ drogon::Task<std::optional<Message>> MessageRepository::findByIdForMember(Common
 drogon::Task<Message> MessageRepository::insert(Common::ITransaction& transaction, const MessageToInsert& message) const
 {
     auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    // UPDATE блокирует чат до выдачи ID, чтобы синхронизировать порядок прихода сообщений
     const auto rows = co_await native.execSqlCoro(R"(
+        WITH updated_chat AS (
+            UPDATE public.chats
+            SET updated_at = GREATEST(updated_at, CURRENT_TIMESTAMP)
+            WHERE id = $1
+            RETURNING id
+        )
         INSERT INTO public.messages (
             chat_id, sender_id, body, reply_to_message_id, forwarded_from_message_id,
             forwarded_from_sender_id, idempotency_key
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        )
+        SELECT id, $2, $3, $4, $5, $6, $7 FROM updated_chat
         RETURNING id, (EXTRACT(EPOCH FROM created_at) * 1000000)::bigint AS created_us
     )", message.chatId, message.senderId, message.body, message.replyToMessageId,
                      message.forwardedFromMessageId, message.forwardedFromSenderId, message.idempotencyKey);

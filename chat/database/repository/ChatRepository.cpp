@@ -2,7 +2,6 @@
 #include "common/database/transaction/PostgresTransaction.hpp"
 
 #include <algorithm>
-#include <format>
 #include <stdexcept>
 #include <string>
 
@@ -130,16 +129,6 @@ drogon::Task<std::vector<UserId>> ChatRepository::findMemberIds(Common::ITransac
         members.push_back(row[0].as<UserId>());
     }
     co_return members;
-}
-
-drogon::Task<> ChatRepository::updateActivity(Common::ITransaction& transaction, ChatId chatId, TimePoint createdAt) const
-{
-    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
-    const auto timestamp = std::format("{:%FT%T}Z", createdAt);
-    co_await native.execSqlCoro(R"(
-        UPDATE public.chats SET updated_at = GREATEST(updated_at, $2::timestamptz)
-        WHERE id = $1
-    )", chatId, timestamp);
 }
 
 } // конец Coo

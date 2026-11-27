@@ -31,19 +31,20 @@ Coo::LoginRequest fromRequest(const HttpRequest& request)
 
 namespace Coo {
 
-static drogon::Cookie makeWsSessionCookie(std::string token)
+static drogon::Cookie makeSessionCookie(std::string token)
 {
-    drogon::Cookie cookie("coochat_ws_session", std::move(token));
-    cookie.setPath("/ws");
+    drogon::Cookie cookie("coochat_session", std::move(token));
+    cookie.setPath("/");
     cookie.setHttpOnly(true);
     cookie.setSecure(true);
     cookie.setSameSite(drogon::Cookie::SameSite::kLax);
+    cookie.setMaxAge(31 * 24 * 60 * 60);
     return cookie;
 }
 
 static drogon::HttpResponsePtr sessionResponse(Session session)
 {
-    auto cookie = makeWsSessionCookie(session.sessionToken);
+    auto cookie = makeSessionCookie(session.sessionToken);
     auto response = Common::jsonResponse(drogon::k200OK,
         AuthSuccessResponseDto{SessionResponseDto{std::move(session.sessionToken)}});
     response->addCookie(std::move(cookie));
@@ -53,7 +54,7 @@ static drogon::HttpResponsePtr sessionResponse(Session session)
 static drogon::HttpResponsePtr logoutResponse()
 {
     auto response = Common::httpResponse(drogon::k204NoContent);
-    auto cookie = makeWsSessionCookie({});
+    auto cookie = makeSessionCookie({});
     cookie.setMaxAge(0);
     response->addCookie(std::move(cookie));
     return response;

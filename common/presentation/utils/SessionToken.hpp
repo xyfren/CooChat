@@ -3,6 +3,7 @@
 #include <drogon/HttpRequest.h>
 
 #include <algorithm>
+#include <string>
 #include <string_view>
 
 namespace Coo::Common {
@@ -33,8 +34,11 @@ inline std::string_view sessionToken(const drogon::HttpRequest& request, std::st
     }
 
     const auto& origin = request.getHeader("Origin");
-    if (request.path() == "/ws" && !origin.empty() && origin != "null" && origin == webOrigin) {
-        return request.getCookie("coochat_ws_session");
+    const auto& referer = request.getHeader("Referer");
+    const bool sameOrigin = !webOrigin.empty() && webOrigin != "null" &&
+        (origin.empty() ? referer.starts_with(std::string(webOrigin) + "/") : origin == webOrigin);
+    if (sameOrigin) {
+        return request.getCookie("coochat_session");
     }
     return {};
 }

@@ -3,6 +3,17 @@
 
 namespace Coo {
 
+static std::vector<UserProfile> readProfiles(const drogon::orm::Result& rows)
+{
+    std::vector<UserProfile> profiles;
+    profiles.reserve(rows.size());
+    for (const auto row : rows) {
+        profiles.push_back({row["id"].as<UserId>(), row["username"].as<std::string>(),
+                            row["avatar_url"].as<std::string>()});
+    }
+    return profiles;
+}
+
 drogon::Task<std::optional<UserId>> UsersRepository::createProfile(
     Common::ITransaction& transaction, std::string_view username, std::string_view displayName) const
 {
@@ -30,9 +41,8 @@ drogon::Task<bool> UsersRepository::isActive(Common::ITransaction& transaction, 
 drogon::Task<std::vector<UserProfile>> UsersRepository::findProfiles(
     Common::ITransaction& transaction, std::span<const UserId> userIds) const
 {
-    std::vector<UserProfile> profiles;
     if (userIds.empty()) {
-        co_return profiles;
+        co_return std::vector<UserProfile>{};
     }
 
     std::string ids = "{";
@@ -52,12 +62,31 @@ drogon::Task<std::vector<UserProfile>> UsersRepository::findProfiles(
         LEFT JOIN public.users AS u ON u.id = requested.id
         ORDER BY requested.ord
     )", ids);
-    profiles.reserve(rows.size());
-    for (const auto row : rows) {
-        profiles.push_back({row["id"].as<UserId>(), row["username"].as<std::string>(),
-                            row["avatar_url"].as<std::string>()});
+    co_return readProfiles(rows);
+}
+
+drogon::Task<std::vector<UserProfile>> UsersRepository::searchUsers(
+    Common::ITransaction& transaction, UserId requesterId, std::string_view query,
+    std::uint32_t limit, std::int64_t offset) const
+{
+    std::string pattern = "%";
+    for (const char ch : query) {
+        if (ch == '%' || ch == '_' || ch == '\\') {
+            pattern += '\\';
+        }
+        pattern += ch;
     }
-    co_return profiles;
+    pattern += '%';
+
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto rows = co_await native.execSqlCoro(R"(
+        SELECT id, username, COALESCE(avatar_url, '') AS avatar_url
+        FROM public.users
+        WHERE is_active AND id <> $2 AND username COLLATE "C" ILIKE $1 ESCAPE E'\\'
+        ORDER BY username COLLATE "C"
+        LIMIT $3 OFFSET $4
+    )", pattern, requesterId, static_cast<std::int64_t>(limit), offset);
+    co_return readProfiles(rows);
 }
 
 } // конец Coo

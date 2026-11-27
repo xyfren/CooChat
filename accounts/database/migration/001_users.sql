@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE public.users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username VARCHAR(31) NOT NULL,
@@ -12,3 +14,7 @@ CREATE TABLE public.users (
 );
 
 CREATE UNIQUE INDEX users_username_unique ON public.users (lower(username COLLATE "C"));
+
+CREATE INDEX users_username_trgm_idx
+    ON public.users USING GIN (username COLLATE "C" gin_trgm_ops)
+    WHERE is_active;

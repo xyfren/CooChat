@@ -17,6 +17,7 @@ add_subdirectory(accounts)
 add_executable(coochat
     main.cpp
     accounts/presentation/controllers/AuthController.cpp
+    accounts/presentation/controllers/UsersController.cpp
     chat/application/usecases/GetChatMessagesUseCase.cpp
     chat/application/usecases/GetUserChatsUseCase.cpp
     chat/application/usecases/SendMessageUseCase.cpp

@@ -3,10 +3,12 @@
 #include "accounts/application/usecases/LoginUseCase.hpp"
 #include "accounts/application/usecases/LogoutUseCase.hpp"
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
+#include "accounts/application/usecases/SearchUsersUseCase.hpp"
 #include "accounts/database/repository/CredentialsRepository.hpp"
 #include "accounts/database/repository/SessionRepository.hpp"
 #include "accounts/database/repository/UsersRepository.hpp"
 #include "accounts/presentation/controllers/AuthController.hpp"
+#include "accounts/presentation/controllers/UsersController.hpp"
 #include "chat/application/usecases/SendMessageUseCase.hpp"
 #include "chat/application/usecases/GetUserChatsUseCase.hpp"
 #include "chat/application/usecases/GetChatMessagesUseCase.hpp"
@@ -57,6 +59,7 @@ static int run() try
     const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService);
     const LoginUseCase login(database, usersRepository, credentials, authService);
     const LogoutUseCase logout(database, sessions, authService);
+    const SearchUsersUseCase searchUsers(database, usersRepository);
     const AccountsFacade accountsFacade(authService, usersRepository);
     const ChatRepository chats;
     const MessageRepository messages;
@@ -79,6 +82,7 @@ static int run() try
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
     app.registerController(authController);
+    app.registerController(std::make_shared<UsersController>(searchUsers));
     app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));
     app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub));
 

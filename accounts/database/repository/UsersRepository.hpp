@@ -12,6 +12,10 @@ public:
 
     drogon::Task<std::vector<UserProfile>> findProfiles(
         Common::ITransaction& transaction, std::span<const UserId> userIds) const override;
+
+    drogon::Task<std::vector<UserProfile>> searchUsers(
+        Common::ITransaction& transaction, UserId requesterId, std::string_view query,
+        std::uint32_t limit, std::int64_t offset) const override;
 };
 
 } // конец Coo

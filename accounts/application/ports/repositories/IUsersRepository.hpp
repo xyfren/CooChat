@@ -1,11 +1,12 @@
 #pragma once
 
 #include "accounts/UserProfile.hpp"
+#include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"
 
 #include <drogon/utils/coroutine.h>
-#include "common/UserId.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -23,6 +24,10 @@ public:
 
     virtual drogon::Task<std::vector<UserProfile>> findProfiles(
         Common::ITransaction& transaction, std::span<const UserId> userIds) const = 0;
+
+    virtual drogon::Task<std::vector<UserProfile>> searchUsers(
+        Common::ITransaction& transaction, UserId requesterId, std::string_view query,
+        std::uint32_t limit, std::int64_t offset) const = 0;
 };
 
 } // конец Coo

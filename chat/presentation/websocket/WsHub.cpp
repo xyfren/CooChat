@@ -13,7 +13,9 @@ ConnectionId WsHub::addCheckingSession(const SessionHash& hash)
         throw std::overflow_error("Закончились идентификаторы подключений WebSocket");
     }
     const auto id = nextId_++;
-    checking_[hash].push_back(Registration{.id = id, .connection = {}, .hash = hash});
+    checking_[hash].push_back(Registration{
+        .id = id, .connection = {}, .hash = hash, .expiration = expirations_.end(),
+    });
     return id;
 }
 
@@ -35,7 +37,7 @@ void WsHub::eraseCheckingSession(const SessionHash& hash, ConnectionId connectio
 }
 
 bool WsHub::activateSession(UserId userId, const SessionHash& hash, ConnectionId connectionId,
-                            const drogon::WebSocketConnectionPtr& connection)
+                            TimePoint expiresAt, const drogon::WebSocketConnectionPtr& connection)
 {
     const std::lock_guard lock(mutex_);
     const auto session = checking_.find(hash);
@@ -50,7 +52,15 @@ bool WsHub::activateSession(UserId userId, const SessionHash& hash, ConnectionId
     }
 
     registration->connection = connection;
-    connections_[userId].push_back(std::move(*registration));
+    const auto expiration = expirations_.emplace(expiresAt, std::pair{userId, connectionId});
+    registration->expiration = expiration;
+    try {
+        connections_[userId].push_back(std::move(*registration));
+    } catch (...) {
+        expirations_.erase(expiration);
+        registration->expiration = expirations_.end();
+        throw;
+    }
     registrations.erase(registration);
     if (registrations.empty()) {
         checking_.erase(session);
@@ -80,15 +90,43 @@ std::vector<drogon::WebSocketConnectionPtr> WsHub::getSessionConnections(UserId 
     auto& sockets = user->second;
     std::erase_if(sockets, [&](const Registration& registered) {
         if (registered.hash != hash) {
-            return registered.connection.expired();
-        }
-        if (auto connection = registered.connection.lock()) {
+            if (!registered.connection.expired()) {
+                return false;
+            }
+        } else if (auto connection = registered.connection.lock()) {
             result.push_back(std::move(connection));
         }
+        expirations_.erase(registered.expiration);
         return true;
     });
     if (sockets.empty()) {
         connections_.erase(user);
+    }
+    return result;
+}
+
+std::vector<drogon::WebSocketConnectionPtr> WsHub::takeExpiredConnections(TimePoint now)
+{
+    std::vector<drogon::WebSocketConnectionPtr> result;
+    const std::lock_guard lock(mutex_);
+    while (!expirations_.empty() && expirations_.begin()->first <= now) {
+        const auto expiration = expirations_.begin();
+        const auto [userId, connectionId] = expiration->second;
+        const auto user = connections_.find(userId);
+        if (user != connections_.end()) {
+            auto& sockets = user->second;
+            const auto registered = std::ranges::find(sockets, connectionId, &Registration::id);
+            if (registered != sockets.end()) {
+                if (auto connection = registered->connection.lock()) {
+                    result.push_back(std::move(connection));
+                }
+                sockets.erase(registered);
+            }
+            if (sockets.empty()) {
+                connections_.erase(user);
+            }
+        }
+        expirations_.erase(expiration);
     }
     return result;
 }
@@ -102,8 +140,12 @@ void WsHub::remove(UserId userId, ConnectionId connectionId)
     }
 
     auto& sockets = user->second;
-    std::erase_if(sockets, [connectionId](const Registration& registered) {
-        return registered.id == connectionId || registered.connection.expired();
+    std::erase_if(sockets, [&](const Registration& registered) {
+        if (registered.id != connectionId && !registered.connection.expired()) {
+            return false;
+        }
+        expirations_.erase(registered.expiration);
+        return true;
     });
     if (sockets.empty()) {
         connections_.erase(user);
@@ -125,6 +167,7 @@ std::vector<drogon::WebSocketConnectionPtr> WsHub::collectRecipientConnections(
         std::erase_if(sockets, [&](const Registration& registered) {
             auto connection = registered.connection.lock();
             if (!connection) {
+                expirations_.erase(registered.expiration);
                 return true;
             }
             if (registered.id != excludedConnection) {

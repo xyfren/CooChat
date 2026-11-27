@@ -26,8 +26,10 @@
 #include "common/presentation/middlewares/RequestFilter.hpp"
 
 #include <drogon/HttpAppFramework.h>
+#include <boost/scope/scope_exit.hpp>
 #include <trantor/utils/Logger.h>
 
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -36,6 +38,24 @@
 #include <string>
 
 namespace Coo {
+
+static auto startWsSessionExpiryTimer(drogon::HttpAppFramework& app, WsHub& hub)
+{
+    auto* loop = app.getLoop();
+    const auto expiryTimer = loop->runEvery(1.0, [&hub] {
+        try {
+            const auto now = std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now());
+            for (const auto& connection : hub.takeExpiredConnections(now)) {
+                connection->forceClose();
+            }
+        } catch (...) {
+            LOG_ERROR << "Не получилось закрыть просроченные подключения WebSocket";
+        }
+    });
+    return boost::scope::scope_exit([loop, expiryTimer] {
+        loop->invalidateTimer(expiryTimer);
+    });
+}
 
 static int run() try
 {
@@ -96,6 +116,8 @@ static int run() try
     LOG_INFO << "Запуск CooChat на " << baseUrl
              << " (потоков ввода-вывода — " << app.getThreadNum() << ')';
     LOG_INFO << "Адрес проверки состояния — " << baseUrl << healthPath;
+
+    const auto stopExpiryTimer = startWsSessionExpiryTimer(app, hub);
     app.run();
     return EXIT_SUCCESS;
 } catch (const std::exception&) {

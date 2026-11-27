@@ -17,20 +17,22 @@ drogon::Task<> SessionRepository::insertSession(
     )", std::move(digest), userId);
 }
 
-drogon::Task<std::optional<UserId>> SessionRepository::findSession(
+drogon::Task<std::optional<std::pair<UserId, TimePoint>>> SessionRepository::findSession(
     Common::ITransaction& transaction, std::span<const unsigned char> tokenHash) const
 {
     auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
     std::vector<char> digest(tokenHash.begin(), tokenHash.end());
     const auto result = co_await native.execSqlCoro(R"(
-        SELECT user_id FROM public.sessions
+        SELECT user_id, (EXTRACT(EPOCH FROM expires_at) * 1000000)::bigint AS expires_us
+        FROM public.sessions
         WHERE token_hash = $1 AND expires_at > CURRENT_TIMESTAMP
     )", std::move(digest));
 
     if (result.empty()) {
         co_return std::nullopt;
     }
-    co_return result.front()[0].as<UserId>();
+    const auto row = result.front();
+    co_return std::pair{row["user_id"].as<UserId>(), timePointFromUnixMicroseconds(row["expires_us"].as<std::int64_t>())};
 }
 
 drogon::Task<> SessionRepository::deleteSession(

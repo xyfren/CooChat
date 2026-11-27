@@ -130,12 +130,16 @@ public:
         }
 
         auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
-        const auto userId = co_await sessions_.findSession(*transaction, *hash);
-        if (!userId || !(co_await users_.isActive(*transaction, *userId))) {
+        const auto session = co_await sessions_.findSession(*transaction, *hash);
+        if (!session) {
+            co_return std::unexpected(Common::Error::InvalidSession);
+        }
+        const auto& [userId, expiresAt] = *session;
+        if (!(co_await users_.isActive(*transaction, userId))) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
         co_await transaction->commit();
-        co_return AuthenticatedSession{*userId, *hash};
+        co_return AuthenticatedSession{userId, *hash, expiresAt};
     }
 
 private:

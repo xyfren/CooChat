@@ -55,7 +55,7 @@ drogon::Task<> ChatWsGateway::handleNewConnectionCoro(const drogon::HttpRequestP
         .acceptLanguage = request->getHeader("Accept-Language"),
     });
     connection->setContext(std::move(context));
-    if (!hub_.activateSession(session->userId, session->hash, connectionId, connection)) {
+    if (!hub_.activateSession(session->userId, session->hash, connectionId, session->expiresAt, connection)) {
         connection->forceClose();
     }
 } catch (...) {

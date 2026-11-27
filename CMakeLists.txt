@@ -25,6 +25,7 @@ add_executable(coochat
     chat/database/repository/MessageRepository.cpp
     chat/presentation/controllers/ChatController.cpp
     chat/presentation/websocket/ChatWsGateway.cpp
+    chat/presentation/websocket/WsHandshakeFilter.cpp
     chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp
     chat/presentation/websocket/WsMessageRouter.cpp

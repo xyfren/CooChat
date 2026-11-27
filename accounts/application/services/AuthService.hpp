@@ -6,6 +6,7 @@
 #include "accounts/application/ports/repositories/ISessionRepository.hpp"
 #include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
+#include "common/AuthenticatedSession.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
 #include <drogon/utils/coroutine.h>
@@ -25,7 +26,7 @@ namespace Coo {
 
 class AuthService {
     using SessionSecret = std::array<unsigned char, 32>;
-    using SessionDigest = std::array<unsigned char, crypto_hash_sha256_BYTES>;
+    static_assert(SessionHash{}.size() == crypto_hash_sha256_BYTES);
 
 public:
     AuthService(Common::ITransactionManager& transactions, const IUsersRepository& users,
@@ -121,30 +122,19 @@ public:
         co_return Session{token.data()};
     }
 
-    std::optional<SessionDigest> hashToken(std::string_view token) const
+    drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(std::string_view token) const
     {
-        SessionSecret secret{};
-        if (token.size() != secret.size() * 2 ||
-            sodium_hex2bin(secret.data(), secret.size(), token.data(), token.size(),
-                           nullptr, nullptr, nullptr) != 0) {
-            return std::nullopt;
-        }
-        return hashSecret(secret);
-    }
-
-    drogon::Task<std::expected<UserId, Common::Error>> verifySession(std::string_view token) const
-    {
-        const auto digest = hashToken(token);
-        if (!digest) {
+        const auto hash = Common::hashSessionToken(token);
+        if (!hash) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
 
         auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
-        const auto userId = co_await sessions_.findSession(*transaction, *digest);
+        const auto userId = co_await sessions_.findSession(*transaction, *hash);
         if (!userId || !(co_await users_.isActive(*transaction, *userId))) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
-        co_return *userId;
+        co_return AuthenticatedSession{*userId, *hash};
     }
 
 private:
@@ -153,9 +143,9 @@ private:
         return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z');
     }
 
-    static SessionDigest hashSecret(const SessionSecret& secret)
+    static SessionHash hashSecret(const SessionSecret& secret)
     {
-        SessionDigest digest{};
+        SessionHash digest{};
         crypto_hash_sha256(digest.data(), secret.data(), secret.size());
         return digest;
     }

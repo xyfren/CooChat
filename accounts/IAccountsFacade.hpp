@@ -2,6 +2,7 @@
 
 #include "UserProfile.hpp"
 #include "common/Error.hpp"
+#include "common/AuthenticatedSession.hpp"
 #include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"
 
@@ -18,7 +19,7 @@ class IAccountsFacade {
 public:
     virtual ~IAccountsFacade() = default;
 
-    virtual drogon::Task<std::expected<UserId, Common::Error>> verifySession(
+    virtual drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(
         std::string_view token) const = 0;
 
     virtual drogon::Task<bool> isUserActive(Common::ITransaction& transaction, UserId userId) const = 0;

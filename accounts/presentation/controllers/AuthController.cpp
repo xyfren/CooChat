@@ -101,11 +101,7 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::logout(drogon::HttpRequest
         co_return Common::httpErrorResponse(*request, Common::Error::InvalidSession);
     }
 
-    const auto result = co_await logout_(session->token);
-    if (!result) {
-        co_return Common::httpErrorResponse(*request, result.error());
-    }
-
+    co_await logout_(*session);
     co_return logoutResponse();
 }
 

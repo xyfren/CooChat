@@ -1,39 +1,31 @@
 #pragma once
 
-#include "accounts/application/services/AuthService.hpp"
 #include "accounts/application/ports/repositories/ISessionRepository.hpp"
-#include "common/Error.hpp"
+#include "chat/application/ports/IRealtimeGateway.hpp"
+#include "common/AuthenticatedSession.hpp"
 #include "common/adapters/ITransactionManager.hpp"
-
-#include <expected>
 
 namespace Coo {
 
 class LogoutUseCase {
 public:
-    LogoutUseCase(Common::ITransactionManager& transactions, const ISessionRepository& sessions,
-                  const AuthService& authService)
-        : transactions_(transactions), sessions_(sessions), authService_(authService)
+    LogoutUseCase(Common::ITransactionManager& transactions, const ISessionRepository& sessions, IRealtimeGateway& realtimeGateway)
+        : transactions_(transactions), sessions_(sessions), realtimeGateway_(realtimeGateway)
     {
     }
 
-    drogon::Task<std::expected<void, Common::Error>> operator()(std::string_view token) const
+    drogon::Task<> operator()(const AuthenticatedSession& session) const
     {
-        const auto digest = authService_.hashToken(token);
-        if (!digest) {
-            co_return std::unexpected(Common::Error::InvalidSession);
-        }
-
         auto transaction = co_await transactions_.begin();
-        co_await sessions_.deleteSession(*transaction, *digest);
+        co_await sessions_.deleteSession(*transaction, session.hash);
         co_await transaction->commit();
-        co_return std::expected<void, Common::Error>{};
+        realtimeGateway_.closeSession(session.userId, session.hash);
     }
 
 private:
     Common::ITransactionManager& transactions_;
     const ISessionRepository& sessions_;
-    const AuthService& authService_;
+    IRealtimeGateway& realtimeGateway_;
 };
 
 } // конец Coo

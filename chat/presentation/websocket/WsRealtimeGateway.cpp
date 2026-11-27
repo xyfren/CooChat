@@ -17,6 +17,13 @@ struct EventJsonOptions : glz::opts {
 
 } // конец безымянного пространства имён
 
+void WsRealtimeGateway::closeSession(UserId userId, const SessionHash& hash)
+{
+    for (const auto& connection : hub_.getSessionConnections(userId, hash)) {
+        connection->forceClose();
+    }
+}
+
 void WsRealtimeGateway::publishNewMessage(std::span<const UserId> memberIds, const Message& message,
                                           const std::optional<Message>& replyTo,
                                           ConnectionId excludedConnection) noexcept try

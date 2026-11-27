@@ -58,13 +58,13 @@ static int run() try
     const AuthService authService(database, usersRepository, sessions);
     const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService);
     const LoginUseCase login(database, usersRepository, credentials, authService);
-    const LogoutUseCase logout(database, sessions, authService);
     const SearchUsersUseCase searchUsers(database, usersRepository);
     const AccountsFacade accountsFacade(authService, usersRepository);
     const ChatRepository chats;
     const MessageRepository messages;
     WsHub hub;
     WsRealtimeGateway realtime(hub);
+    const LogoutUseCase logout(database, sessions, realtime);
     const SendMessageUseCase sendMessage(database, chats, messages, accountsFacade, realtime);
     const GetUserChatsUseCase getUserChats(database, chats, accountsFacade);
     const GetChatMessagesUseCase getChatMessages(database, chats, messages);
@@ -75,12 +75,13 @@ static int run() try
             {AuthController::loginPath, 10},
             {"/ws", 30},
         });
-    auto authFilter = std::make_shared<Common::AuthFilter>(
-        accountsFacade, app.getCustomConfig()["web_origin"].asString());
+    auto authFilter = std::make_shared<Common::AuthFilter>(accountsFacade, app.getCustomConfig()["web_origin"].asString());
+    auto wsHandshakeFilter = std::make_shared<WsHandshakeFilter>(hub, app.getCustomConfig()["web_origin"].asString());
     auto authController = std::make_shared<AuthController>(registerUser, login, logout);
 
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
+    app.registerFilter(wsHandshakeFilter);
     app.registerController(authController);
     app.registerController(std::make_shared<UsersController>(searchUsers));
     app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));

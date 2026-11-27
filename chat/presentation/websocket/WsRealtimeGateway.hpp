@@ -11,6 +11,8 @@ public:
     {
     }
 
+    void closeSession(UserId userId, const SessionHash& hash) override;
+
     void publishNewMessage(std::span<const UserId> memberIds, const Message& message,
                            const std::optional<Message>& replyTo,
                            ConnectionId excludedConnection) noexcept override;

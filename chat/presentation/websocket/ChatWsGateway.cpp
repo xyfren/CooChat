@@ -43,15 +43,21 @@ drogon::Task<> ChatWsGateway::handleNewConnectionCoro(const drogon::HttpRequestP
         co_return;
     }
 
-    // cессию уже подтвердил AuthFilter маршрута
-    const auto& session = *Common::AuthFilter::session(*request);
+    const auto& session = Common::AuthFilter::session(*request);
+    const auto connectionId = WsHandshakeFilter::registrationId(*request);
+    if (!session || connectionId == 0) {
+        connection->forceClose();
+        co_return;
+    }
     auto context = std::make_shared<WsConnectionContext>(WsConnectionContext{
-        .userId = session.userId,
-        .connectionId = 0,
+        .userId = session->userId,
+        .connectionId = connectionId,
         .acceptLanguage = request->getHeader("Accept-Language"),
     });
-    context->connectionId = hub_.add(session.userId, connection);
     connection->setContext(std::move(context));
+    if (!hub_.activateSession(session->userId, session->hash, connectionId, connection)) {
+        connection->forceClose();
+    }
 } catch (...) {
     LOG_ERROR << "Не получилось зарегистрировать подключение WebSocket";
     connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
@@ -78,6 +84,9 @@ drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnec
         connection->shutdown(drogon::CloseCode::kViolation);
         co_return;
     }
+    if (!hub_.hasConnection(context->userId, context->connectionId)) {
+        co_return;
+    }
 
     const auto parsed = parseWsMessage(message);
     if (!parsed) {
@@ -97,7 +106,7 @@ drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnec
         response = WsResponse::fail(*parsed->id, Common::Error::InternalServerError, context->acceptLanguage);
     }
 
-    if (response) {
+    if (response && hub_.hasConnection(context->userId, context->connectionId)) {
         sendResponse(*connection, *response);
     }
 } catch (...) {

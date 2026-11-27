@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WsHub.hpp"
+#include "WsHandshakeFilter.hpp"
 #include "WsMessageRouter.hpp"
 #include "common/presentation/middlewares/AuthFilter.hpp"
 #include "common/presentation/middlewares/RequestFilter.hpp"
@@ -14,7 +15,8 @@ public:
     ChatWsGateway(WsMessageRouter router, WsHub& hub);
 
     WS_CORO_PATH_LIST_BEGIN
-        WS_CORO_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(), Common::AuthFilter::classTypeName());
+        WS_CORO_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(),
+                         WsHandshakeFilter::classTypeName(), Common::AuthFilter::classTypeName());
     WS_CORO_PATH_LIST_END
 
     drogon::Task<> handleNewConnectionCoro(const drogon::HttpRequestPtr& request,

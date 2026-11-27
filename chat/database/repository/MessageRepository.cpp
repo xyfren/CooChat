@@ -2,6 +2,7 @@
 #include "common/TimePoint.hpp"
 #include "common/database/transaction/PostgresTransaction.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <string_view>
@@ -15,6 +16,22 @@ static std::optional<T> readOptional(const drogon::orm::Field& field)
         return std::nullopt;
     }
     return field.as<T>();
+}
+
+static Message readMessage(const drogon::orm::Row& row)
+{
+    return Message{
+        .id = row["id"].as<MessageId>(),
+        .chatId = row["chat_id"].as<ChatId>(),
+        .senderId = row["sender_id"].as<UserId>(),
+        .body = row["body"].as<std::string>(),
+        .createdAt = timePointFromUnixMicroseconds(row["created_us"].as<std::int64_t>()),
+        .editedAt = readOptional<std::int64_t>(row["edited_us"]).transform(timePointFromUnixMicroseconds),
+        .deletedAt = readOptional<std::int64_t>(row["deleted_us"]).transform(timePointFromUnixMicroseconds),
+        .replyToMessageId = readOptional<MessageId>(row["reply_to_message_id"]),
+        .forwardedFromMessageId = readOptional<MessageId>(row["forwarded_from_message_id"]),
+        .forwardedFromSenderId = readOptional<UserId>(row["forwarded_from_sender_id"]),
+    };
 }
 
 template<class... Args>
@@ -34,23 +51,38 @@ drogon::Task<std::optional<Message>> MessageRepository::findMessage(drogon::orm:
     if (rows.empty()) {
         co_return std::nullopt;
     }
-
     if (rows.size() != 1) {
         throw std::runtime_error("Ожидалась одна строка сообщения");
     }
-    const auto row = rows.front();
-    co_return Message{
-        .id = row["id"].as<MessageId>(),
-        .chatId = row["chat_id"].as<ChatId>(),
-        .senderId = row["sender_id"].as<UserId>(),
-        .body = row["body"].as<std::string>(),
-        .createdAt = timePointFromUnixMicroseconds(row["created_us"].as<std::int64_t>()),
-        .editedAt = readOptional<std::int64_t>(row["edited_us"]).transform(timePointFromUnixMicroseconds),
-        .deletedAt = readOptional<std::int64_t>(row["deleted_us"]).transform(timePointFromUnixMicroseconds),
-        .replyToMessageId = readOptional<MessageId>(row["reply_to_message_id"]),
-        .forwardedFromMessageId = readOptional<MessageId>(row["forwarded_from_message_id"]),
-        .forwardedFromSenderId = readOptional<UserId>(row["forwarded_from_sender_id"]),
-    };
+    co_return readMessage(rows.front());
+}
+
+drogon::Task<std::vector<Message>> MessageRepository::findMessages(Common::ITransaction& transaction, ChatId chatId,
+    std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after) const
+{
+    auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
+    const auto query = std::format(R"(
+        SELECT m.id, m.chat_id, m.sender_id, m.body, m.reply_to_message_id,
+               m.forwarded_from_message_id, m.forwarded_from_sender_id,
+               (EXTRACT(EPOCH FROM m.created_at) * 1000000)::bigint AS created_us,
+               (EXTRACT(EPOCH FROM m.edited_at) * 1000000)::bigint AS edited_us,
+               (EXTRACT(EPOCH FROM m.deleted_at) * 1000000)::bigint AS deleted_us
+        FROM public.messages AS m
+        WHERE m.chat_id = $1 AND m.deleted_at IS NULL
+          AND ($3::bigint IS NULL OR m.id < $3)
+          AND ($4::bigint IS NULL OR m.id > $4)
+        ORDER BY m.id {} LIMIT $2
+    )", after ? "ASC" : "DESC");
+    const auto rows = co_await native.execSqlCoro(query, chatId, static_cast<std::int64_t>(limit), before, after);
+    std::vector<Message> messages;
+    messages.reserve(rows.size());
+    for (const auto row : rows) {
+        messages.push_back(readMessage(row));
+    }
+    if (after) {
+        std::ranges::reverse(messages);
+    }
+    co_return messages;
 }
 
 drogon::Task<> MessageRepository::lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId,

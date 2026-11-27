@@ -9,6 +9,7 @@
 #include "accounts/presentation/controllers/AuthController.hpp"
 #include "chat/application/usecases/SendMessageUseCase.hpp"
 #include "chat/application/usecases/GetUserChatsUseCase.hpp"
+#include "chat/application/usecases/GetChatMessagesUseCase.hpp"
 #include "chat/database/repository/ChatRepository.hpp"
 #include "chat/database/repository/MessageRepository.hpp"
 #include "chat/presentation/controllers/ChatController.hpp"
@@ -63,6 +64,7 @@ static int run() try
     WsRealtimeGateway realtime(hub);
     const SendMessageUseCase sendMessage(database, chats, messages, accountsFacade, realtime);
     const GetUserChatsUseCase getUserChats(database, chats, accountsFacade);
+    const GetChatMessagesUseCase getChatMessages(database, chats, messages);
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(
         app.getLoop(), Common::RequestFilter::RouteLimits{
@@ -77,7 +79,7 @@ static int run() try
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
     app.registerController(authController);
-    app.registerController(std::make_shared<ChatController>(getUserChats));
+    app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));
     app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub));
 
     registerHealthEndpoint(app);

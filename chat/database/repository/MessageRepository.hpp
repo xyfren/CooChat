@@ -12,6 +12,9 @@ namespace Coo {
 
 class MessageRepository final : public IMessageRepository {
 public:
+    drogon::Task<std::vector<Message>> findMessages(Common::ITransaction& transaction, ChatId chatId,
+        std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after) const override;
+
     drogon::Task<> lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId, std::int64_t key) const override;
 
     drogon::Task<std::optional<Message>> findByIdempotencyKey(Common::ITransaction& transaction, UserId senderId, std::int64_t key) const override;

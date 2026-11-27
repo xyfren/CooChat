@@ -1,8 +1,11 @@
 #include "ChatController.hpp"
 
 #include "chat/application/usecases/GetUserChatsUseCase.hpp"
+#include "chat/application/usecases/GetChatMessagesUseCase.hpp"
 #include "chat/presentation/dtos/ChatListResponseDto.hpp"
+#include "chat/presentation/dtos/ChatMessagesResponseDto.hpp"
 #include "common/presentation/error/HttpErrorResponse.hpp"
+#include "common/presentation/utils/FormatTime.hpp"
 #include "common/presentation/utils/HttpResponseBuilder.hpp"
 
 #include <charconv>
@@ -42,6 +45,48 @@ drogon::Task<drogon::HttpResponsePtr> ChatController::getUserChats(drogon::HttpR
             .name = std::move(chat.name),
             .avatarUrl = std::move(chat.avatarUrl),
             .type = chat.type == Chat::Type::Direct ? "direct" : "group",
+        });
+    }
+    co_return Common::jsonResponse(drogon::k200OK, dto);
+}
+
+static std::optional<std::string> formatOptionalId(std::optional<MessageId> id)
+{
+    return id ? std::optional{std::to_string(*id)} : std::nullopt;
+}
+
+drogon::Task<drogon::HttpResponsePtr> ChatController::getChatMessages(
+    drogon::HttpRequestPtr request, std::string chatIdText)
+{
+    const auto chatId = parseInteger<ChatId>(chatIdText);
+    const auto& parameters = request->parameters();
+    const auto limit = parameters.contains("limit")
+        ? request->getOptionalParameter<std::int64_t>("limit") : 50;
+    const auto before = request->getOptionalParameter<MessageId>("before");
+    const auto after = request->getOptionalParameter<MessageId>("after");
+    if (!chatId || *chatId <= 0 || !limit || *limit < 1 || *limit > 100 ||
+        (parameters.contains("before") && (!before || *before <= 0)) ||
+        (parameters.contains("after") && (!after || *after <= 0)) || (before && after)) {
+        co_return Common::httpErrorResponse(*request, Common::Error::InvalidParam);
+    }
+
+    auto messages = co_await getChatMessages_(Common::AuthFilter::session(*request)->userId,
+                                             *chatId, *limit, before, after);
+    if (!messages) {
+        co_return Common::httpErrorResponse(*request, messages.error());
+    }
+    ChatMessagesResponseDto dto;
+    dto.success.messages.reserve(messages->size());
+    for (auto& message : *messages) {
+        dto.success.messages.push_back({
+            .id = std::to_string(message.id),
+            .senderId = std::to_string(message.senderId),
+            .body = std::move(message.body),
+            .createdAt = Common::formatApiTime(message.createdAt),
+            .updatedAt = Common::formatApiTime(message.editedAt.value_or(message.createdAt)),
+            .replyToMessageId = formatOptionalId(message.replyToMessageId),
+            .forwardedFromMessageId = formatOptionalId(message.forwardedFromMessageId),
+            .forwardedFromUserId = formatOptionalId(message.forwardedFromSenderId),
         });
     }
     co_return Common::jsonResponse(drogon::k200OK, dto);

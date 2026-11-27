@@ -14,6 +14,8 @@ static drogon::HttpStatusCode statusForError(Error error)
         case InvalidCredentials:
         case InvalidSession:
             return drogon::k401Unauthorized;
+        case ResourceNotFound:
+            return drogon::k404NotFound;
         case RequestTooLarge:
             return drogon::k413RequestEntityTooLarge;
         case RateLimited:

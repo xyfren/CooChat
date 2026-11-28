@@ -73,7 +73,10 @@ static void configureShutdown(drogon::HttpAppFramework& app, PasswordHasher& pas
 
 static int run() try
 {
-    constexpr auto listenAddress = "127.0.0.1";
+    const char* listenAddress = std::getenv("COOCHAT_LISTEN_ADDRESS");
+    if (listenAddress == nullptr || *listenAddress == '\0') {
+        listenAddress = "127.0.0.1";
+    }
     constexpr std::uint16_t listenPort = 8080;
 
     auto& app = drogon::app();
@@ -96,7 +99,7 @@ static int run() try
     const LoginUseCase login(database, usersRepository, credentials, authService, passwords);
     const SearchUsersUseCase searchUsers(database, usersRepository);
     const GetCurrentUserUseCase getCurrentUser(database, usersRepository);
-    const AccountsFacade accountsFacade(authService, usersRepository);
+    AccountsFacade accountsFacade(authService, usersRepository);
     const ChatRepository chats;
     const MessageRepository messages;
     WsHub hub;

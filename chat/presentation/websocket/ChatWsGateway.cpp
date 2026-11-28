@@ -34,7 +34,7 @@ void sendResponse(drogon::WebSocketConnection& connection, const WsResponse& res
 
 } // конец безымянного пространства имён
 
-ChatWsGateway::ChatWsGateway(WsMessageRouter router, WsHub& hub, const IAccountsFacade& accounts)
+ChatWsGateway::ChatWsGateway(WsMessageRouter router, WsHub& hub, IAccountsFacade& accounts)
     : router_(std::move(router)), hub_(hub), accounts_(accounts)
 {
 }

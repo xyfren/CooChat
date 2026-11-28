@@ -1,0 +1,8 @@
+.git/
+build/
+tests/
+uploads/
+config.json
+CMakeUserPresets.json
+.env
+.env.*

@@ -13,7 +13,7 @@ class IAccountsFacade;
 
 class ChatWsGateway final : public drogon::WebSocketCoroController<ChatWsGateway, false> {
 public:
-    ChatWsGateway(WsMessageRouter router, WsHub& hub, const IAccountsFacade& accounts);
+    ChatWsGateway(WsMessageRouter router, WsHub& hub, IAccountsFacade& accounts);
 
     WS_CORO_PATH_LIST_BEGIN
         WS_CORO_PATH_ADD("/ws", drogon::Get, Common::RequestFilter::classTypeName(),

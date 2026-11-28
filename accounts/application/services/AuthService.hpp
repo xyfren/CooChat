@@ -1,7 +1,6 @@
 #pragma once
 
 #include "accounts/application/AuthInput.hpp"
-#include "accounts/domain/models/Credentials.hpp"
 #include "accounts/domain/models/Session.hpp"
 #include "accounts/application/ports/repositories/ISessionRepository.hpp"
 #include "accounts/application/ports/repositories/IUsersRepository.hpp"
@@ -31,9 +30,11 @@ class AuthService {
 public:
     AuthService(Common::ITransactionManager& transactions, const IUsersRepository& users,
                 const ISessionRepository& sessions)
-        : dummyPasswordHash_(hashPassword("unused login verification password")),
-          transactions_(transactions), users_(users), sessions_(sessions)
+        : transactions_(transactions), users_(users), sessions_(sessions)
     {
+        if (sodium_init() < 0) {
+            throw std::runtime_error("Не получилось запустить libsodium");
+        }
     }
 
     std::optional<Common::Error> validateRegistration(
@@ -84,33 +85,6 @@ public:
         return std::nullopt;
     }
 
-    static std::string hashPassword(std::string_view password)
-    {
-        static const int status = sodium_init();
-        if (status < 0) {
-            throw std::runtime_error("Не получилось запустить libsodium");
-        }
-
-        std::array<char, crypto_pwhash_STRBYTES> hash{};
-        if (crypto_pwhash_str_alg(hash.data(), password.data(), password.size(),
-                                 crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
-                                 crypto_pwhash_ALG_ARGON2ID13) != 0) {
-            throw std::runtime_error("Не получилось посчитать хеш пароля");
-        }
-        return hash.data();
-    }
-
-    bool verifyPassword(std::string_view password,
-                                      const std::optional<Credentials>& credentials) const
-    {
-        // Даже если аккаунта нет, запускаем проверку Argon2id, чтобы усложнить
-        // поиск аккаунтов по времени ответа
-        // Без аккаунта войти не получится
-        const auto& hash = credentials ? credentials->passwordHash : dummyPasswordHash_;
-        const bool matches = crypto_pwhash_str_verify(hash.c_str(), password.data(), password.size()) == 0;
-        return matches && credentials.has_value();
-    }
-
     drogon::Task<Session> issueSession(Common::ITransaction& transaction, UserId userId) const
     {
         SessionSecret secret{};
@@ -155,7 +129,6 @@ private:
         return digest;
     }
 
-    std::string dummyPasswordHash_;
     Common::ITransactionManager& transactions_;
     const IUsersRepository& users_;
     const ISessionRepository& sessions_;

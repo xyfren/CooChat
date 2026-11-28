@@ -2,6 +2,7 @@
 
 #include "accounts/application/AuthInput.hpp"
 #include "accounts/application/services/AuthService.hpp"
+#include "accounts/application/services/PasswordHasher.hpp"
 #include "accounts/application/ports/repositories/ICredentialsRepository.hpp"
 #include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
@@ -15,8 +16,9 @@ class LoginUseCase {
 public:
     LoginUseCase(Common::ITransactionManager& transactions, const IUsersRepository& users,
                  const ICredentialsRepository& credentials,
-                 const AuthService& authService)
-        : transactions_(transactions), users_(users), credentials_(credentials), authService_(authService)
+                 const AuthService& authService, const PasswordHasher& passwords)
+        : transactions_(transactions), users_(users), credentials_(credentials), authService_(authService),
+          passwords_(passwords)
     {
     }
 
@@ -27,7 +29,12 @@ public:
         }
 
         const auto credentials = co_await findCredentials(input.username);
-        if (!authService_.verifyPassword(input.password, credentials)) {
+        const auto verified = co_await passwords_.verify(input.password, credentials.transform(
+            [](const Credentials& value) { return value.passwordHash; }));
+        if (!verified) {
+            co_return std::unexpected(verified.error());
+        }
+        if (!*verified) {
             co_return std::unexpected(Common::Error::InvalidCredentials);
         }
 
@@ -53,6 +60,7 @@ private:
     const IUsersRepository& users_;
     const ICredentialsRepository& credentials_;
     const AuthService& authService_;
+    const PasswordHasher& passwords_;
 };
 
 } // конец Coo

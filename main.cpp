@@ -1,5 +1,6 @@
 #include "accounts/application/AccountsFacade.hpp"
 #include "accounts/application/services/AuthService.hpp"
+#include "accounts/application/services/PasswordHasher.hpp"
 #include "accounts/application/usecases/LoginUseCase.hpp"
 #include "accounts/application/usecases/LogoutUseCase.hpp"
 #include "accounts/application/usecases/GetCurrentUserUseCase.hpp"
@@ -26,6 +27,7 @@
 #include "common/presentation/http/middleware/RequestFilter.hpp"
 
 #include <drogon/HttpAppFramework.h>
+#include <drogon/utils/coroutine.h>
 #include <boost/scope/scope_exit.hpp>
 #include <trantor/utils/Logger.h>
 
@@ -57,6 +59,18 @@ static auto startWsSessionExpiryTimer(drogon::HttpAppFramework& app, WsHub& hub)
     });
 }
 
+static void configureShutdown(drogon::HttpAppFramework& app, PasswordHasher& passwords)
+{
+    const auto stop = [&app, &passwords] {
+        app.getLoop()->queueInLoop(drogon::async_func([&app, &passwords]() -> drogon::Task<> {
+            co_await passwords.stop();
+            app.quit();
+        }));
+    };
+    app.setTermSignalHandler(stop);
+    app.setIntSignalHandler(stop);
+}
+
 static int run() try
 {
     constexpr auto listenAddress = "127.0.0.1";
@@ -76,9 +90,10 @@ static int run() try
     const UsersRepository usersRepository;
     const CredentialsRepository credentials;
     const SessionRepository sessions;
+    PasswordHasher passwords;
     const AuthService authService(database, usersRepository, sessions);
-    const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService);
-    const LoginUseCase login(database, usersRepository, credentials, authService);
+    const RegisterUserUseCase registerUser(database, usersRepository, credentials, authService, passwords);
+    const LoginUseCase login(database, usersRepository, credentials, authService, passwords);
     const SearchUsersUseCase searchUsers(database, usersRepository);
     const GetCurrentUserUseCase getCurrentUser(database, usersRepository);
     const AccountsFacade accountsFacade(authService, usersRepository);
@@ -118,6 +133,7 @@ static int run() try
     LOG_INFO << "Адрес проверки состояния — " << baseUrl << healthPath;
 
     const auto stopExpiryTimer = startWsSessionExpiryTimer(app, hub);
+    configureShutdown(app, passwords);
     app.run();
     return EXIT_SUCCESS;
 } catch (const std::exception&) {

@@ -2,6 +2,7 @@
 
 #include "accounts/application/AuthInput.hpp"
 #include "accounts/application/services/AuthService.hpp"
+#include "accounts/application/services/PasswordHasher.hpp"
 #include "accounts/application/ports/repositories/ICredentialsRepository.hpp"
 #include "accounts/application/ports/repositories/IUsersRepository.hpp"
 #include "common/Error.hpp"
@@ -15,8 +16,9 @@ class RegisterUserUseCase {
 public:
     RegisterUserUseCase(Common::ITransactionManager& transactions, const IUsersRepository& users,
                         const ICredentialsRepository& credentials,
-                        const AuthService& authService)
-        : transactions_(transactions), users_(users), credentials_(credentials), authService_(authService)
+                        const AuthService& authService, const PasswordHasher& passwords)
+        : transactions_(transactions), users_(users), credentials_(credentials), authService_(authService),
+          passwords_(passwords)
     {
     }
 
@@ -27,7 +29,10 @@ public:
             co_return std::unexpected(*error);
         }
 
-        const auto passwordHash = AuthService::hashPassword(input.password);
+        const auto passwordHash = co_await passwords_.hash(input.password);
+        if (!passwordHash) {
+            co_return std::unexpected(passwordHash.error());
+        }
         auto transaction = co_await transactions_.begin();
         const auto userId = co_await users_.createProfile(*transaction, input.username, displayName);
         if (!userId) {
@@ -35,7 +40,7 @@ public:
             co_return std::unexpected(Common::Error::AccountExists);
         }
 
-        co_await credentials_.insertCredentials(*transaction, *userId, passwordHash);
+        co_await credentials_.insertCredentials(*transaction, *userId, *passwordHash);
         auto session = co_await authService_.issueSession(*transaction, *userId);
         co_await transaction->commit();
         co_return session;
@@ -46,6 +51,7 @@ private:
     const IUsersRepository& users_;
     const ICredentialsRepository& credentials_;
     const AuthService& authService_;
+    const PasswordHasher& passwords_;
 };
 
 } // конец Coo

@@ -3,7 +3,9 @@
 #include "WsConnectionContext.hpp"
 #include "WsMessage.hpp"
 #include "WsResponse.hpp"
+#include "accounts/IAccountsFacade.hpp"
 
+#include <boost/scope/scope_exit.hpp>
 #include <glaze/json/write.hpp>
 #include <trantor/utils/Logger.h>
 
@@ -32,7 +34,8 @@ void sendResponse(drogon::WebSocketConnection& connection, const WsResponse& res
 
 } // конец безымянного пространства имён
 
-ChatWsGateway::ChatWsGateway(WsMessageRouter router, WsHub& hub) : router_(std::move(router)), hub_(hub)
+ChatWsGateway::ChatWsGateway(WsMessageRouter router, WsHub& hub, const IAccountsFacade& accounts)
+    : router_(std::move(router)), hub_(hub), accounts_(accounts)
 {
 }
 
@@ -44,20 +47,29 @@ drogon::Task<> ChatWsGateway::handleNewConnectionCoro(const drogon::HttpRequestP
     }
 
     const auto& session = Common::AuthFilter::session(*request);
-    const auto connectionId = WsHandshakeFilter::registrationId(*request);
-    if (!session || connectionId == 0) {
+    if (!session) {
         connection->forceClose();
         co_return;
     }
     auto context = std::make_shared<WsConnectionContext>(WsConnectionContext{
         .userId = session->userId,
-        .connectionId = connectionId,
+        .connectionId = 0,
         .acceptLanguage = request->getHeader("Accept-Language"),
     });
+    // pending должен быть виден Logout до начала повторной проверки сессии
+    auto connectionId = hub_.addPending(session->userId, session->hash, session->expiresAt, connection);
+    auto cleanup = boost::scope::scope_exit([&] { hub_.remove(session->userId, connectionId); });
+    context->connectionId = connectionId;
     connection->setContext(std::move(context));
-    if (!hub_.activateSession(session->userId, session->hash, connectionId, session->expiresAt, connection)) {
+
+    auto verified = co_await accounts_.verifySession(session->hash);
+    if (!verified || verified->userId != session->userId || !connection->connected() ||
+        !hub_.admit(session->userId, connectionId, verified->expiresAt)) {
         connection->forceClose();
+        co_return;
     }
+    connection->send(R"({"type":"event","action":"READY","payload":{}})");
+    cleanup.set_active(false);
 } catch (...) {
     LOG_ERROR << "Не получилось зарегистрировать подключение WebSocket";
     connection->shutdown(drogon::CloseCode::kUnexpectedCondition);
@@ -84,7 +96,9 @@ drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnec
         connection->shutdown(drogon::CloseCode::kViolation);
         co_return;
     }
-    if (!hub_.hasConnection(context->userId, context->connectionId)) {
+    if (!hub_.isActive(context->userId, context->connectionId)) {
+        hub_.remove(context->userId, context->connectionId);
+        connection->shutdown(drogon::CloseCode::kViolation);
         co_return;
     }
 
@@ -106,7 +120,7 @@ drogon::Task<> ChatWsGateway::handleNewMessageCoro(const drogon::WebSocketConnec
         response = WsResponse::fail(*parsed->id, Common::Error::InternalServerError, context->acceptLanguage);
     }
 
-    if (response && hub_.hasConnection(context->userId, context->connectionId)) {
+    if (response && hub_.isActive(context->userId, context->connectionId)) {
         sendResponse(*connection, *response);
     }
 } catch (...) {

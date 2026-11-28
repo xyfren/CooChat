@@ -96,15 +96,10 @@ public:
         co_return Session{token.data()};
     }
 
-    drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(std::string_view token) const
+    drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(SessionHash hash) const
     {
-        const auto hash = Common::hashSessionToken(token);
-        if (!hash) {
-            co_return std::unexpected(Common::Error::InvalidSession);
-        }
-
         auto transaction = co_await transactions_.begin(Common::TransactionMode::ReadOnly);
-        const auto session = co_await sessions_.findSession(*transaction, *hash);
+        const auto session = co_await sessions_.findSession(*transaction, hash);
         if (!session) {
             co_return std::unexpected(Common::Error::InvalidSession);
         }
@@ -113,7 +108,17 @@ public:
             co_return std::unexpected(Common::Error::InvalidSession);
         }
         co_await transaction->commit();
-        co_return AuthenticatedSession{userId, *hash, expiresAt};
+        co_return AuthenticatedSession{userId, hash, expiresAt};
+    }
+
+        drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(std::string_view token) const
+    {
+        const auto hash = Common::hashSessionToken(token);
+        if (!hash) {
+            co_return std::unexpected(Common::Error::InvalidSession);
+        }
+
+        co_return co_await verifySession(*hash);
     }
 
 private:

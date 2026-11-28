@@ -113,16 +113,14 @@ static int run() try
             {"/ws", 30},
         });
     auto authFilter = std::make_shared<Common::AuthFilter>(accountsFacade, app.getCustomConfig()["web_origin"].asString());
-    auto wsHandshakeFilter = std::make_shared<WsHandshakeFilter>(hub, app.getCustomConfig()["web_origin"].asString());
     auto authController = std::make_shared<AuthController>(registerUser, login, logout);
 
     app.registerFilter(requestFilter);
     app.registerFilter(authFilter);
-    app.registerFilter(wsHandshakeFilter);
     app.registerController(authController);
     app.registerController(std::make_shared<UsersController>(searchUsers, getCurrentUser));
     app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));
-    app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub));
+    app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub, accountsFacade));
 
     registerHealthEndpoint(app);
     app.addListener(listenAddress, listenPort);

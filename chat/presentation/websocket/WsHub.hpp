@@ -17,17 +17,16 @@ namespace Coo {
 
 class WsHub {
 public:
-    ConnectionId addCheckingSession(const SessionHash& hash);
-    void eraseCheckingSession(const SessionHash& hash, ConnectionId connectionId);
-    
-    bool activateSession(UserId userId, const SessionHash& hash, ConnectionId connectionId,
-                         TimePoint expiresAt, const drogon::WebSocketConnectionPtr& connection);
+    ConnectionId addPending(UserId userId, const SessionHash& hash, TimePoint expiresAt,
+                            const drogon::WebSocketConnectionPtr& connection);
+
+    bool admit(UserId userId, ConnectionId connectionId, TimePoint expiresAt);
     
     void remove(UserId userId, ConnectionId connectionId);
     
-    bool hasConnection(UserId userId, ConnectionId connectionId);
+    bool isActive(UserId userId, ConnectionId connectionId);
     
-    std::vector<drogon::WebSocketConnectionPtr> getSessionConnections(UserId userId, const SessionHash& hash);
+    std::vector<drogon::WebSocketConnectionPtr> takeSessionConnections(UserId userId, const SessionHash& hash);
 
     std::vector<drogon::WebSocketConnectionPtr> takeExpiredConnections(TimePoint now);
     
@@ -40,11 +39,11 @@ private:
         std::weak_ptr<drogon::WebSocketConnection> connection;
         SessionHash hash;
         std::multimap<TimePoint, std::pair<UserId, ConnectionId>>::iterator expiration;
+        bool active = false;
     };
 
     std::mutex mutex_;
     ConnectionId nextId_ = 1;
-    std::map<SessionHash, std::vector<Registration>> checking_;
     std::unordered_map<UserId, std::vector<Registration>> connections_;
     std::multimap<TimePoint, std::pair<UserId, ConnectionId>> expirations_;
 };

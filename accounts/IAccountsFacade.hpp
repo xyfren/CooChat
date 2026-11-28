@@ -22,6 +22,9 @@ public:
     virtual drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(
         std::string_view token) const = 0;
 
+    virtual drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(
+        SessionHash hash) const = 0;
+
     virtual drogon::Task<bool> isUserActive(Common::ITransaction& transaction, UserId userId) const = 0;
 
     // один элемент на каждый входной ID, в том же порядке

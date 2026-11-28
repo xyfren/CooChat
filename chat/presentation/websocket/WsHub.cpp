@@ -1,93 +1,88 @@
 #include "WsHub.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <stdexcept>
 #include <utility>
 
 namespace Coo {
 
-ConnectionId WsHub::addCheckingSession(const SessionHash& hash)
+ConnectionId WsHub::addPending(UserId userId, const SessionHash& hash, TimePoint expiresAt,
+                               const drogon::WebSocketConnectionPtr& connection)
 {
     const std::lock_guard lock(mutex_);
     if (nextId_ == 0) {
         throw std::overflow_error("Закончились идентификаторы подключений WebSocket");
     }
     const auto id = nextId_++;
-    checking_[hash].push_back(Registration{
-        .id = id, .connection = {}, .hash = hash, .expiration = expirations_.end(),
-    });
+    const auto expiration = expirations_.emplace(expiresAt, std::pair{userId, id});
+    try {
+        connections_[userId].push_back(Registration{
+            .id = id, .connection = connection, .hash = hash, .expiration = expiration,
+        });
+    } catch (...) {
+        expirations_.erase(expiration);
+        const auto user = connections_.find(userId);
+        if (user != connections_.end() && user->second.empty()) {
+            connections_.erase(user);
+        }
+        throw;
+    }
     return id;
 }
 
-void WsHub::eraseCheckingSession(const SessionHash& hash, ConnectionId connectionId)
+bool WsHub::admit(UserId userId, ConnectionId connectionId, TimePoint expiresAt)
 {
     const std::lock_guard lock(mutex_);
-    const auto session = checking_.find(hash);
-    if (session == checking_.end()) {
-        return;
-    }
-
-    auto& registrations = session->second;
-    std::erase_if(registrations, [connectionId](const Registration& registration) {
-        return registration.id == connectionId;
-    });
-    if (registrations.empty()) {
-        checking_.erase(session);
-    }
-}
-
-bool WsHub::activateSession(UserId userId, const SessionHash& hash, ConnectionId connectionId,
-                            TimePoint expiresAt, const drogon::WebSocketConnectionPtr& connection)
-{
-    const std::lock_guard lock(mutex_);
-    const auto session = checking_.find(hash);
-    if (session == checking_.end()) {
+    const auto user = connections_.find(userId);
+    if (user == connections_.end() || expiresAt <= std::chrono::system_clock::now()) {
         return false;
     }
 
-    auto& registrations = session->second;
+    auto& registrations = user->second;
     const auto registration = std::ranges::find(registrations, connectionId, &Registration::id);
-    if (registration == registrations.end()) {
+    if (registration == registrations.end() || registration->active) {
+        return false;
+    }
+    const auto connection = registration->connection.lock();
+    if (!connection || !connection->connected()) {
         return false;
     }
 
-    registration->connection = connection;
-    const auto expiration = expirations_.emplace(expiresAt, std::pair{userId, connectionId});
-    registration->expiration = expiration;
-    try {
-        connections_[userId].push_back(std::move(*registration));
-    } catch (...) {
-        expirations_.erase(expiration);
-        registration->expiration = expirations_.end();
-        throw;
+    if (registration->expiration->first != expiresAt) {
+        const auto expiration = expirations_.emplace(expiresAt, std::pair{userId, connectionId});
+        expirations_.erase(registration->expiration);
+        registration->expiration = expiration;
     }
-    registrations.erase(registration);
-    if (registrations.empty()) {
-        checking_.erase(session);
-    }
+    registration->active = true;
     return true;
 }
 
-bool WsHub::hasConnection(UserId userId, ConnectionId connectionId)
+bool WsHub::isActive(UserId userId, ConnectionId connectionId)
 {
     const std::lock_guard lock(mutex_);
     const auto user = connections_.find(userId);
     return user != connections_.end() &&
            std::ranges::any_of(user->second, [connectionId](const Registration& registered) {
-               return registered.id == connectionId;
+               if (registered.id != connectionId || !registered.active ||
+                   registered.expiration->first <= std::chrono::system_clock::now()) {
+                   return false;
+               }
+               const auto connection = registered.connection.lock();
+               return connection && connection->connected();
            });
 }
 
-std::vector<drogon::WebSocketConnectionPtr> WsHub::getSessionConnections(UserId userId, const SessionHash& hash)
+std::vector<drogon::WebSocketConnectionPtr> WsHub::takeSessionConnections(UserId userId, const SessionHash& hash)
 {
     std::vector<drogon::WebSocketConnectionPtr> result;
     const std::lock_guard lock(mutex_);
-    checking_.erase(hash);
     const auto user = connections_.find(userId);
     if (user == connections_.end()) {
         return result;
     }
     auto& sockets = user->second;
+    result.reserve(sockets.size());
     std::erase_if(sockets, [&](const Registration& registered) {
         if (registered.hash != hash) {
             if (!registered.connection.expired()) {
@@ -157,6 +152,7 @@ std::vector<drogon::WebSocketConnectionPtr> WsHub::collectRecipientConnections(
 {
     std::vector<drogon::WebSocketConnectionPtr> result;
     const std::lock_guard lock(mutex_);
+    const auto now = std::chrono::system_clock::now();
     for (const auto userId : memberIds) {
         const auto user = connections_.find(userId);
         if (user == connections_.end()) {
@@ -170,7 +166,8 @@ std::vector<drogon::WebSocketConnectionPtr> WsHub::collectRecipientConnections(
                 expirations_.erase(registered.expiration);
                 return true;
             }
-            if (registered.id != excludedConnection) {
+            if (registered.active && registered.expiration->first > now &&
+                registered.id != excludedConnection && connection->connected()) {
                 result.push_back(std::move(connection));
             }
             return false;

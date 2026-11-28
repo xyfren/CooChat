@@ -25,7 +25,6 @@ add_executable(coochat
     chat/database/repository/MessageRepository.cpp
     chat/presentation/http/ChatController.cpp
     chat/presentation/websocket/ChatWsGateway.cpp
-    chat/presentation/websocket/WsHandshakeFilter.cpp
     chat/presentation/websocket/WsHub.cpp
     chat/presentation/websocket/WsMessage.cpp
     chat/presentation/websocket/WsMessageRouter.cpp
@@ -44,3 +43,5 @@ target_link_libraries(coochat PRIVATE
     Drogon::Drogon
     glaze::glaze
 )
+
+include(CTest)

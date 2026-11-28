@@ -19,7 +19,7 @@ struct EventJsonOptions : glz::opts {
 
 void WsRealtimeGateway::closeSession(UserId userId, const SessionHash& hash)
 {
-    for (const auto& connection : hub_.getSessionConnections(userId, hash)) {
+    for (const auto& connection : hub_.takeSessionConnections(userId, hash)) {
         connection->forceClose();
     }
 }

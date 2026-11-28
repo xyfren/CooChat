@@ -19,6 +19,12 @@ public:
         return authService_.verifySession(token);
     }
 
+    drogon::Task<std::expected<AuthenticatedSession, Common::Error>> verifySession(
+        SessionHash hash) const override
+    {
+        return authService_.verifySession(hash);
+    }
+
     drogon::Task<bool> isUserActive(Common::ITransaction& transaction, UserId userId) const override
     {
         return users_.isActive(transaction, userId);

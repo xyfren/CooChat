@@ -39,7 +39,11 @@ drogon::Task<std::vector<ChatListItem>> ChatRepository::findUserChats(
         FROM public.chats AS c
         JOIN public.members AS m ON m.chat_id = c.id
         WHERE m.user_id = $1
-        ORDER BY c.updated_at DESC, c.id DESC
+        ORDER BY (
+            SELECT MAX(message.id)
+            FROM public.messages AS message
+            WHERE message.chat_id = c.id
+        ) DESC NULLS LAST, c.id DESC
         LIMIT $2 OFFSET $3
     )", userId, static_cast<std::int64_t>(limit), offset);
 

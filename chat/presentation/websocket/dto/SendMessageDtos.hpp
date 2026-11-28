@@ -1,13 +1,14 @@
 #pragma once
 
+#include "chat/domain/models/Message.hpp"
 #include "common/UserId.hpp"
 
+#include <cstdint>
 #include <glaze/core/common.hpp>
 #include <glaze/core/wrappers.hpp>
-
-#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace Coo {
 
@@ -31,6 +32,21 @@ struct SendMessageDto {
 struct SendMessageRequestDto {
     std::int64_t idempotencyKey;
     SendMessageDto message;
+};
+
+struct SendMessageSuccessDto {
+    struct Message {
+        MessageId id;
+        std::string createdAt;
+    };
+
+    struct Chat {
+        ChatId id;
+        std::string_view type;
+    };
+
+    Message message;
+    Chat chat;
 };
 
 } // конец Coo
@@ -65,5 +81,23 @@ struct glz::meta<Coo::SendMessageRequestDto> {
     static constexpr auto value = glz::object(
         "idempotencyKey", glz::quoted_num<&Dto::idempotencyKey>,
         "message", &Dto::message
+    );
+};
+
+template<>
+struct glz::meta<Coo::SendMessageSuccessDto::Message> {
+    using Dto = Coo::SendMessageSuccessDto::Message;
+    static constexpr auto value = glz::object(
+        "id", glz::quoted_num<&Dto::id>,
+        "createdAt", &Dto::createdAt
+    );
+};
+
+template<>
+struct glz::meta<Coo::SendMessageSuccessDto::Chat> {
+    using Dto = Coo::SendMessageSuccessDto::Chat;
+    static constexpr auto value = glz::object(
+        "id", glz::quoted_num<&Dto::id>,
+        "type", &Dto::type
     );
 };

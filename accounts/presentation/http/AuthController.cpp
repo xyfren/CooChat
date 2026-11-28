@@ -1,12 +1,11 @@
 #include "AuthController.hpp"
 
-#include "accounts/application/dtos/AuthResponseDto.hpp"
 #include "accounts/application/usecases/LoginUseCase.hpp"
 #include "accounts/application/usecases/LogoutUseCase.hpp"
 #include "accounts/application/usecases/RegisterUserUseCase.hpp"
-#include "common/presentation/dtos/Dto.hpp"
-#include "common/presentation/error/HttpErrorResponse.hpp"
-#include "common/presentation/utils/HttpResponseBuilder.hpp"
+#include "common/presentation/ParseDto.hpp"
+#include "common/presentation/http/HttpErrorResponse.hpp"
+#include "common/presentation/http/HttpResponseBuilder.hpp"
 
 #include <drogon/Cookie.h>
 
@@ -73,7 +72,12 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::registerUser(drogon::HttpR
         co_return Common::httpErrorResponse(*request, body.error());
     }
 
-    auto session = co_await registerUser_(*body);
+    const RegisterUserInput input{
+        .username = std::move(body->username),
+        .password = std::move(body->password),
+        .displayName = std::move(body->displayName),
+    };
+    auto session = co_await registerUser_(input);
     if (!session) {
         co_return Common::httpErrorResponse(*request, session.error());
     }
@@ -87,7 +91,11 @@ drogon::Task<drogon::HttpResponsePtr> AuthController::login(drogon::HttpRequestP
         co_return Common::httpErrorResponse(*request, body.error());
     }
 
-    auto session = co_await login_(*body);
+    const LoginInput input{
+        .username = std::move(body->username),
+        .password = std::move(body->password),
+    };
+    auto session = co_await login_(input);
     if (!session) {
         co_return Common::httpErrorResponse(*request, session.error());
     }

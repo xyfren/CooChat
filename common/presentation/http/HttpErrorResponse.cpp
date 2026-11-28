@@ -1,7 +1,7 @@
 #include "HttpErrorResponse.hpp"
 
-#include "common/presentation/dtos/HttpErrorResponseDto.hpp"
-#include "common/presentation/utils/HttpResponseBuilder.hpp"
+#include "common/presentation/http/dto/HttpErrorResponseDto.hpp"
+#include "common/presentation/http/HttpResponseBuilder.hpp"
 
 namespace Coo::Common {
 

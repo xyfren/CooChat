@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ErrorDto.hpp"
+#include "common/presentation/dto/ErrorDto.hpp"
 
 namespace Coo::Common {
 

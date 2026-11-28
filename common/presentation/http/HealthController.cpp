@@ -1,5 +1,5 @@
 #include "HealthController.hpp"
-#include "common/presentation/dtos/HealthResponseDto.hpp"
+#include "common/presentation/http/dto/HealthResponseDto.hpp"
 
 #include <drogon/HttpResponse.h>
 #include <glaze/glaze.hpp>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "common/presentation/middlewares/AuthFilter.hpp"
-#include "common/presentation/middlewares/RequestFilter.hpp"
+#include "common/presentation/http/middleware/AuthFilter.hpp"
+#include "common/presentation/http/middleware/RequestFilter.hpp"
 
 #include <drogon/HttpController.h>
 

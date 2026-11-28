@@ -2,7 +2,7 @@
 
 #include "../WsConnectionContext.hpp"
 #include "../WsResponse.hpp"
-#include "../dtos/SendMessageRequestDto.hpp"
+#include "../dto/SendMessageDtos.hpp"
 #include "chat/application/usecases/SendMessageUseCase.hpp"
 
 #include <drogon/utils/coroutine.h>

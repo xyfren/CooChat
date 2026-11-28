@@ -1,6 +1,6 @@
 #pragma once
 
-#include "accounts/application/dtos/AuthRequestDto.hpp"
+#include "accounts/application/AuthInput.hpp"
 #include "accounts/domain/models/Credentials.hpp"
 #include "accounts/domain/models/Session.hpp"
 #include "accounts/application/ports/repositories/ISessionRepository.hpp"
@@ -37,7 +37,7 @@ public:
     }
 
     std::optional<Common::Error> validateRegistration(
-        const RegisterRequestDto& input, std::string_view displayName) const
+        const RegisterUserInput& input, std::string_view displayName) const
     {
         using enum Common::Error;
 
@@ -74,7 +74,7 @@ public:
         return std::nullopt;
     }
 
-    std::optional<Common::Error> validateLogin(const LoginRequestDto& input) const
+    std::optional<Common::Error> validateLogin(const LoginInput& input) const
     {
         if (input.password.size() > 127 * 4 || input.username.size() > 31 ||
             input.username.find('\0') != std::string::npos) {

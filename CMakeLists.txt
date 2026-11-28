@@ -16,14 +16,14 @@ add_subdirectory(accounts)
 
 add_executable(coochat
     main.cpp
-    accounts/presentation/controllers/AuthController.cpp
-    accounts/presentation/controllers/UsersController.cpp
+    accounts/presentation/http/AuthController.cpp
+    accounts/presentation/http/UsersController.cpp
     chat/application/usecases/GetChatMessagesUseCase.cpp
     chat/application/usecases/GetUserChatsUseCase.cpp
     chat/application/usecases/SendMessageUseCase.cpp
     chat/database/repository/ChatRepository.cpp
     chat/database/repository/MessageRepository.cpp
-    chat/presentation/controllers/ChatController.cpp
+    chat/presentation/http/ChatController.cpp
     chat/presentation/websocket/ChatWsGateway.cpp
     chat/presentation/websocket/WsHandshakeFilter.cpp
     chat/presentation/websocket/WsHub.cpp
@@ -31,10 +31,10 @@ add_executable(coochat
     chat/presentation/websocket/WsMessageRouter.cpp
     chat/presentation/websocket/WsRealtimeGateway.cpp
     chat/presentation/websocket/handlers/SendMessageHandler.cpp
-    common/presentation/controllers/HealthController.cpp
-    common/presentation/error/HttpErrorResponse.cpp
-    common/presentation/middlewares/AuthFilter.cpp
-    common/presentation/middlewares/RequestFilter.cpp
+    common/presentation/http/HealthController.cpp
+    common/presentation/http/HttpErrorResponse.cpp
+    common/presentation/http/middleware/AuthFilter.cpp
+    common/presentation/http/middleware/RequestFilter.cpp
 )
 
 target_link_libraries(coochat PRIVATE

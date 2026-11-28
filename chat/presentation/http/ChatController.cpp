@@ -2,11 +2,11 @@
 
 #include "chat/application/usecases/GetUserChatsUseCase.hpp"
 #include "chat/application/usecases/GetChatMessagesUseCase.hpp"
-#include "chat/presentation/dtos/ChatListResponseDto.hpp"
-#include "chat/presentation/dtos/ChatMessagesResponseDto.hpp"
-#include "common/presentation/error/HttpErrorResponse.hpp"
+#include "chat/presentation/http/dto/ChatListResponseDto.hpp"
+#include "chat/presentation/http/dto/ChatMessagesResponseDto.hpp"
+#include "common/presentation/http/HttpErrorResponse.hpp"
 #include "common/presentation/utils/FormatTime.hpp"
-#include "common/presentation/utils/HttpResponseBuilder.hpp"
+#include "common/presentation/http/HttpResponseBuilder.hpp"
 
 #include <charconv>
 #include <optional>

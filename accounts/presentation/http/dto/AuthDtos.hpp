@@ -16,4 +16,13 @@ struct LoginRequestDto {
     std::string password;
 };
 
+struct SessionResponseDto {
+    std::string sessionToken;
+};
+
+template<class Body>
+struct AuthSuccessResponseDto {
+    Body success;
+};
+
 } // конец Coo

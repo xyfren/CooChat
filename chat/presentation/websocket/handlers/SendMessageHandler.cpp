@@ -1,6 +1,5 @@
 #include "SendMessageHandler.hpp"
 
-#include "../dtos/SendMessageSuccessDto.hpp"
 #include "common/presentation/utils/FormatTime.hpp"
 
 #include <glaze/glaze.hpp>

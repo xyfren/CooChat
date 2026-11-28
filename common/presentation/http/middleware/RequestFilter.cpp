@@ -1,6 +1,6 @@
 #include "RequestFilter.hpp"
 
-#include "common/presentation/error/HttpErrorResponse.hpp"
+#include "common/presentation/http/HttpErrorResponse.hpp"
 #include "common/presentation/utils/RequestId.hpp"
 
 #include <boost/uuid/random_generator.hpp>

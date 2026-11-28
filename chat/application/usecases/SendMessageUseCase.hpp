@@ -1,17 +1,37 @@
 #pragma once
 
 #include "accounts/IAccountsFacade.hpp"
-#include "chat/application/dtos/SendMessageDtos.hpp"
 #include "chat/application/ports/IRealtimeGateway.hpp"
 #include "chat/application/ports/repositories/IChatRepository.hpp"
 #include "chat/application/ports/repositories/IMessageRepository.hpp"
+#include "chat/domain/models/Message.hpp"
 #include "common/Error.hpp"
+#include "common/TimePoint.hpp"
 #include "common/adapters/ITransactionManager.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <optional>
+#include <string>
 
 namespace Coo {
+
+struct SendMessageInput {
+    std::int64_t idempotencyKey{};
+    std::optional<ChatId> chatId;
+    std::optional<UserId> recipientId;
+    std::optional<std::string> type;
+    std::optional<std::string> body;
+    std::optional<MessageId> replyToMessageId;
+    std::optional<MessageId> forwardedFromMessageId;
+};
+
+struct SendMessageResult {
+    MessageId messageId;
+    TimePoint createdAt;
+    ChatId chatId;
+    Chat::Type chatType;
+};
 
 class SendMessageUseCase {
 public:

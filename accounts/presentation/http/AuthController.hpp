@@ -1,9 +1,9 @@
 #pragma once
 
-#include "accounts/application/dtos/AuthRequestDto.hpp"
+#include "accounts/presentation/http/dto/AuthDtos.hpp"
 #include "common/Error.hpp"
-#include "common/presentation/middlewares/AuthFilter.hpp"
-#include "common/presentation/middlewares/RequestFilter.hpp"
+#include "common/presentation/http/middleware/AuthFilter.hpp"
+#include "common/presentation/http/middleware/RequestFilter.hpp"
 
 #include <drogon/HttpController.h>
 #include <drogon/utils/coroutine.h>

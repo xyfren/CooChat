@@ -1,7 +1,7 @@
 #pragma once
 
 #include "WsMessageRouter.hpp"
-#include "common/presentation/dtos/Dto.hpp"
+#include "common/presentation/ParseDto.hpp"
 #include "handlers/SendMessageHandler.hpp"
 
 #include <utility>

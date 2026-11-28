@@ -1,6 +1,6 @@
 #include "WsMessage.hpp"
 
-#include "common/presentation/dtos/Dto.hpp"
+#include "common/presentation/ParseDto.hpp"
 #include "common/presentation/utils/RequestId.hpp"
 
 #include <glaze/core/custom.hpp>

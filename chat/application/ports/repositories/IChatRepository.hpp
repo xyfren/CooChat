@@ -1,6 +1,6 @@
 #pragma once
 
-#include "chat/application/dtos/ChatListItem.hpp"
+#include "chat/application/ChatListItem.hpp"
 #include "chat/domain/models/Chat.hpp"
 #include "common/UserId.hpp"
 #include "common/adapters/ITransaction.hpp"

@@ -1,6 +1,6 @@
 #include "WsRealtimeGateway.hpp"
 
-#include "dtos/NewMessageEventDto.hpp"
+#include "dto/NewMessageEventDto.hpp"
 #include "common/presentation/utils/FormatTime.hpp"
 
 #include <glaze/glaze.hpp>

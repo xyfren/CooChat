@@ -1,10 +1,10 @@
 #include "UsersController.hpp"
 
-#include "accounts/application/dtos/UsersResponseDto.hpp"
 #include "accounts/application/usecases/GetCurrentUserUseCase.hpp"
 #include "accounts/application/usecases/SearchUsersUseCase.hpp"
-#include "common/presentation/error/HttpErrorResponse.hpp"
-#include "common/presentation/utils/HttpResponseBuilder.hpp"
+#include "accounts/presentation/http/dto/UsersDtos.hpp"
+#include "common/presentation/http/HttpErrorResponse.hpp"
+#include "common/presentation/http/HttpResponseBuilder.hpp"
 
 #include <glaze/util/parse.hpp>
 

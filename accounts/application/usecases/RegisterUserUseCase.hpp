@@ -1,6 +1,6 @@
 #pragma once
 
-#include "accounts/application/dtos/AuthRequestDto.hpp"
+#include "accounts/application/AuthInput.hpp"
 #include "accounts/application/services/AuthService.hpp"
 #include "accounts/application/ports/repositories/ICredentialsRepository.hpp"
 #include "accounts/application/ports/repositories/IUsersRepository.hpp"
@@ -20,7 +20,7 @@ public:
     {
     }
 
-    drogon::Task<std::expected<Session, Common::Error>> operator()(const RegisterRequestDto& input) const
+    drogon::Task<std::expected<Session, Common::Error>> operator()(const RegisterUserInput& input) const
     {
         const auto& displayName = input.displayName ? *input.displayName : input.username;
         if (const auto error = authService_.validateRegistration(input, displayName)) {

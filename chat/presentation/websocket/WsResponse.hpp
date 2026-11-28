@@ -1,7 +1,7 @@
 #pragma once
 
 #include "common/Error.hpp"
-#include "common/presentation/dtos/ErrorDto.hpp"
+#include "common/presentation/dto/ErrorDto.hpp"
 
 #include <glaze/core/common.hpp>
 

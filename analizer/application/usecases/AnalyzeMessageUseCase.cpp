@@ -18,6 +18,9 @@ std::string_view replacementFor(std::string_view entityType)
     if (entityType == "TOKEN") return "[TOKEN]";
     if (entityType == "CREDIT_CARD") return "[CARD]";
     if (entityType == "IP_ADDRESS") return "[IP]";
+    if (entityType == "UUID") return "[UUID]";
+    if (entityType == "PASSWORD") return "[PASSWORD]";
+    if (entityType == "LOCATION") return "[LOCATION]";
     return {};
 }
 

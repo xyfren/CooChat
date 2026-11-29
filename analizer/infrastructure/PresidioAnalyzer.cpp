@@ -17,8 +17,8 @@ namespace {
 struct PresidioRequest {
     std::string_view text;
     std::string_view language = "en";
-    std::array<std::string_view, 5> entities{
-        "EMAIL_ADDRESS", "PHONE_NUMBER", "CREDIT_CARD", "IP_ADDRESS", "TOKEN",
+    std::array<std::string_view, 8> entities{
+        "EMAIL_ADDRESS", "PHONE_NUMBER", "CREDIT_CARD", "IP_ADDRESS", "TOKEN", "UUID", "PASSWORD", "LOCATION",
     };
     double score_threshold = 0.3;
     bool return_decision_process = false;

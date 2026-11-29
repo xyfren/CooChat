@@ -4,6 +4,9 @@ supported_languages:
 global_regex_flags: 26
 
 recognizers:
+  - name: SpacyRecognizer
+    type: predefined
+
   - name: EmailRecognizer
     type: predefined
 
@@ -17,10 +20,21 @@ recognizers:
   - name: IpRecognizer
     type: predefined
 
+  - name: UuidRecognizer
+    type: predefined
+
   - name: BearerTokenRecognizer
     type: custom
     supported_entity: TOKEN
     patterns:
       - name: authorization_bearer
         regex: '(?i)(?<=\bAuthorization:[ \t]*Bearer[ \t]+)[A-Za-z0-9._~+/-]+=*'
+        score: 0.9
+
+  - name: PasswordRecognizer
+    type: custom
+    supported_entity: PASSWORD
+    patterns:
+      - name: password_after_keyword
+        regex: '(?i)\b(?:пароль|password|pass|ключ|key)\b[^\w\r\n]*[^\S\r\n]+\K(?=\S*\w)\S+'
         score: 0.9

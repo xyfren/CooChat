@@ -59,7 +59,8 @@ drogon::Task<std::optional<Message>> MessageRepository::findMessage(drogon::orm:
 }
 
 drogon::Task<std::vector<Message>> MessageRepository::findMessages(Common::ITransaction& transaction, ChatId chatId,
-    std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after) const
+    std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after,
+    std::optional<UserId> sensitiveDataSenderId) const
 {
     auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
     const auto query = std::format(R"(
@@ -72,9 +73,11 @@ drogon::Task<std::vector<Message>> MessageRepository::findMessages(Common::ITran
         WHERE m.chat_id = $1 AND m.deleted_at IS NULL
           AND ($3::bigint IS NULL OR m.id < $3)
           AND ($4::bigint IS NULL OR m.id > $4)
+          AND ($5::bigint IS NULL OR (m.sender_id = $5 AND m.has_sensitive_data))
         ORDER BY m.id {} LIMIT $2
     )", after ? "ASC" : "DESC");
-    const auto rows = co_await native.execSqlCoro(query, chatId, static_cast<std::int64_t>(limit), before, after);
+    const auto rows = co_await native.execSqlCoro(query, chatId, static_cast<std::int64_t>(limit), before, after,
+                                                sensitiveDataSenderId);
     std::vector<Message> messages;
     messages.reserve(rows.size());
     for (const auto row : rows) {

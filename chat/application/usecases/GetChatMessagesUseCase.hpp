@@ -18,7 +18,8 @@ public:
     }
 
     drogon::Task<std::expected<std::vector<Message>, Common::Error>> operator()(UserId userId, ChatId chatId,
-        std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after) const;
+        std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after,
+        bool onlySensitiveData) const;
 
 private:
     Common::ITransactionManager& transactions_;

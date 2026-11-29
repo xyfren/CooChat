@@ -28,7 +28,8 @@ public:
     virtual ~IMessageRepository() = default;
 
     virtual drogon::Task<std::vector<Message>> findMessages(Common::ITransaction& transaction, ChatId chatId,
-        std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after) const = 0;
+        std::uint32_t limit, std::optional<MessageId> before, std::optional<MessageId> after,
+        std::optional<UserId> sensitiveDataSenderId) const = 0;
 
     // блокировка для правильной отработки при повторах
     virtual drogon::Task<> lockIdempotencyKey(Common::ITransaction& transaction, UserId senderId, std::int64_t key) const = 0;

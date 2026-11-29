@@ -12,6 +12,7 @@ struct ChatMessagesResponseDto {
         std::string senderId;
         std::string type = "text";
         std::string body;
+        std::optional<bool> hasSensitiveData; // Личная отметка — только для автора сообщения.
         std::string createdAt;
         std::string updatedAt;
         std::vector<std::string> attachments;

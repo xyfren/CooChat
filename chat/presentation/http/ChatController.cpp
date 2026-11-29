@@ -64,14 +64,17 @@ drogon::Task<drogon::HttpResponsePtr> ChatController::getChatMessages(
         ? request->getOptionalParameter<std::int64_t>("limit") : 50;
     const auto before = request->getOptionalParameter<MessageId>("before");
     const auto after = request->getOptionalParameter<MessageId>("after");
+    const auto sensitiveDataText = request->getOptionalParameter<std::string>("hasSensitiveData");
     if (!chatId || *chatId <= 0 || !limit || *limit < 1 || *limit > 100 ||
         (parameters.contains("before") && (!before || *before <= 0)) ||
-        (parameters.contains("after") && (!after || *after <= 0)) || (before && after)) {
+        (parameters.contains("after") && (!after || *after <= 0)) || (before && after) ||
+        (sensitiveDataText && *sensitiveDataText != "true" && *sensitiveDataText != "false")) {
         co_return Common::httpErrorResponse(*request, Common::Error::InvalidParam);
     }
 
-    auto messages = co_await getChatMessages_(Common::AuthFilter::session(*request)->userId,
-                                             *chatId, *limit, before, after);
+    const auto userId = Common::AuthFilter::session(*request)->userId;
+    const bool onlySensitiveData = sensitiveDataText && *sensitiveDataText == "true";
+    auto messages = co_await getChatMessages_(userId, *chatId, *limit, before, after, onlySensitiveData);
     if (!messages) {
         co_return Common::httpErrorResponse(*request, messages.error());
     }
@@ -82,6 +85,7 @@ drogon::Task<drogon::HttpResponsePtr> ChatController::getChatMessages(
             .id = std::to_string(message.id),
             .senderId = std::to_string(message.senderId),
             .body = std::move(message.body),
+            .hasSensitiveData = message.senderId == userId ? std::optional{message.hasSensitiveData} : std::nullopt,
             .createdAt = Common::formatApiTime(message.createdAt),
             .updatedAt = Common::formatApiTime(message.editedAt.value_or(message.createdAt)),
             .replyToMessageId = formatOptionalId(message.replyToMessageId),

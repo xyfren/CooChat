@@ -1,0 +1,26 @@
+supported_languages:
+  - en
+
+global_regex_flags: 26
+
+recognizers:
+  - name: EmailRecognizer
+    type: predefined
+
+  - name: PhoneRecognizer
+    type: predefined
+    supported_regions: [RU]
+
+  - name: CreditCardRecognizer
+    type: predefined
+
+  - name: IpRecognizer
+    type: predefined
+
+  - name: BearerTokenRecognizer
+    type: custom
+    supported_entity: TOKEN
+    patterns:
+      - name: authorization_bearer
+        regex: '(?i)(?<=\bAuthorization:[ \t]*Bearer[ \t]+)[A-Za-z0-9._~+/-]+=*'
+        score: 0.9

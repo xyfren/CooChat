@@ -1,3 +1,6 @@
+include:
+  - ./presidio/compose.yaml
+
 services:
   server:
     build: .
@@ -55,7 +58,8 @@ configs:
           "timeout": 5
         }],
         "custom_config": {
-          "web_origin": "${WEB_ORIGIN:?Set WEB_ORIGIN}"
+          "web_origin": "${WEB_ORIGIN:?Set WEB_ORIGIN}",
+          "presidio_url": "http://presidio:3000"
         }
       }
 

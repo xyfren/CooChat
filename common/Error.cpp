@@ -64,6 +64,8 @@ static ErrorTranslation errorTranslation(Error error)
             return {"RATE_LIMITED", "Too many requests", "Слишком много запросов"};
         case AuthBusy:
             return {"SERVICE_UNAVAILABLE", "Authentication is busy", "Сервис авторизации перегружен"};
+        case AnalyzerUnavailable:
+            return {"ANALYZER_UNAVAILABLE", "Message analyzer is unavailable", "Сервис анализа сообщений недоступен"};
         case UserNotFound:
             return {"USER_NOT_FOUND", "User not found", "Пользователь не найден"};
         case ResourceNotFound:

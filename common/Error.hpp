@@ -27,6 +27,7 @@ enum class Error {
     RequestTooLarge,
     RateLimited,
     AuthBusy,
+    AnalyzerUnavailable,
     InternalServerError,
     UserNotFound,
     ResourceNotFound,

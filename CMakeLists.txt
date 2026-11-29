@@ -10,14 +10,18 @@ find_package(Drogon CONFIG REQUIRED)
 find_package(glaze CONFIG REQUIRED)
 find_package(libsodium CONFIG REQUIRED)
 
+include(CTest)
+
 add_subdirectory(common)
 add_subdirectory(common/database)
 add_subdirectory(accounts)
+add_subdirectory(analizer)
 
 add_executable(coochat
     main.cpp
     accounts/presentation/http/AuthController.cpp
     accounts/presentation/http/UsersController.cpp
+    analizer/presentation/http/AnalyzerController.cpp
     chat/application/usecases/GetChatMessagesUseCase.cpp
     chat/application/usecases/GetUserChatsUseCase.cpp
     chat/application/usecases/SendMessageUseCase.cpp
@@ -38,10 +42,9 @@ add_executable(coochat
 
 target_link_libraries(coochat PRIVATE
     coochat_accounts
+    coochat_analizer
     coochat_postgresql
     Boost::headers
     Drogon::Drogon
     glaze::glaze
 )
-
-include(CTest)

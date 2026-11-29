@@ -21,6 +21,7 @@ static drogon::HttpStatusCode statusForError(Error error)
         case RateLimited:
             return drogon::k429TooManyRequests;
         case AuthBusy:
+        case AnalyzerUnavailable:
             return drogon::k503ServiceUnavailable;
         case InternalServerError:
             return drogon::k500InternalServerError;

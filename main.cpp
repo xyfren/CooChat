@@ -14,6 +14,9 @@
 #include "chat/application/usecases/SendMessageUseCase.hpp"
 #include "chat/application/usecases/GetUserChatsUseCase.hpp"
 #include "chat/application/usecases/GetChatMessagesUseCase.hpp"
+#include "analizer/application/usecases/AnalyzeMessageUseCase.hpp"
+#include "analizer/infrastructure/PresidioAnalyzer.hpp"
+#include "analizer/presentation/http/AnalyzerController.hpp"
 #include "chat/database/repository/ChatRepository.hpp"
 #include "chat/database/repository/MessageRepository.hpp"
 #include "chat/presentation/http/ChatController.hpp"
@@ -90,6 +93,7 @@ static int run() try
     });
 
     PostgresDatabase database;
+    // accounts module
     const UsersRepository usersRepository;
     const CredentialsRepository credentials;
     const SessionRepository sessions;
@@ -100,6 +104,7 @@ static int run() try
     const SearchUsersUseCase searchUsers(database, usersRepository);
     const GetCurrentUserUseCase getCurrentUser(database, usersRepository);
     AccountsFacade accountsFacade(authService, usersRepository);
+    // chat module
     const ChatRepository chats;
     const MessageRepository messages;
     WsHub hub;
@@ -108,11 +113,15 @@ static int run() try
     const SendMessageUseCase sendMessage(database, chats, messages, accountsFacade, realtime);
     const GetUserChatsUseCase getUserChats(database, chats, accountsFacade);
     const GetChatMessagesUseCase getChatMessages(database, chats, messages);
+    // analizer module
+    const PresidioAnalyzer sensitiveDataAnalyzer(app.getCustomConfig()["presidio_url"].asString());
+    const AnalyzeMessageUseCase analyzeMessage(sensitiveDataAnalyzer);
 
     auto requestFilter = std::make_shared<Common::RequestFilter>(
         app.getLoop(), Common::RequestFilter::RouteLimits{
             {AuthController::registerPath, 3},
             {AuthController::loginPath, 10},
+            {"/api/v1/messages/analyze", 30},
             {"/ws", 30},
         });
     auto authFilter = std::make_shared<Common::AuthFilter>(accountsFacade, app.getCustomConfig()["web_origin"].asString());
@@ -123,6 +132,7 @@ static int run() try
     app.registerController(authController);
     app.registerController(std::make_shared<UsersController>(searchUsers, getCurrentUser));
     app.registerController(std::make_shared<ChatController>(getUserChats, getChatMessages));
+    app.registerController(std::make_shared<AnalyzerController>(analyzeMessage));
     app.registerController(std::make_shared<ChatWsGateway>(makeChatWsRouter(sendMessage), hub, accountsFacade));
 
     registerHealthEndpoint(app);

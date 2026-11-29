@@ -17,6 +17,11 @@ namespace Coo {
 
 class WsHub {
 public:
+    struct RecipientConnection {
+        UserId userId;
+        drogon::WebSocketConnectionPtr connection;
+    };
+
     ConnectionId addPending(UserId userId, const SessionHash& hash, TimePoint expiresAt,
                             const drogon::WebSocketConnectionPtr& connection);
 
@@ -30,7 +35,7 @@ public:
 
     std::vector<drogon::WebSocketConnectionPtr> takeExpiredConnections(TimePoint now);
     
-    std::vector<drogon::WebSocketConnectionPtr> collectRecipientConnections(
+    std::vector<RecipientConnection> collectRecipientConnections(
         std::span<const UserId> memberIds, ConnectionId excludedConnection);
 
 private:

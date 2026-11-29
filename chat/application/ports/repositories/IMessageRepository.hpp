@@ -16,6 +16,7 @@ struct MessageToInsert {
     ChatId chatId;
     UserId senderId;
     std::string body;
+    bool hasSensitiveData = false;
     std::optional<MessageId> replyToMessageId;
     std::optional<MessageId> forwardedFromMessageId;
     std::optional<UserId> forwardedFromSenderId;

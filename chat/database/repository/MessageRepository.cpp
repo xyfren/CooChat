@@ -25,6 +25,7 @@ static Message readMessage(const drogon::orm::Row& row)
         .chatId = row["chat_id"].as<ChatId>(),
         .senderId = row["sender_id"].as<UserId>(),
         .body = row["body"].as<std::string>(),
+        .hasSensitiveData = row["has_sensitive_data"].as<bool>(),
         .createdAt = timePointFromUnixMicroseconds(row["created_us"].as<std::int64_t>()),
         .editedAt = readOptional<std::int64_t>(row["edited_us"]).transform(timePointFromUnixMicroseconds),
         .deletedAt = readOptional<std::int64_t>(row["deleted_us"]).transform(timePointFromUnixMicroseconds),
@@ -39,7 +40,7 @@ drogon::Task<std::optional<Message>> MessageRepository::findMessage(drogon::orm:
                                                                      std::string_view condition, Args... args)
 {
     const auto query = std::format(R"(
-        SELECT m.id, m.chat_id, m.sender_id, m.body, m.reply_to_message_id,
+        SELECT m.id, m.chat_id, m.sender_id, m.body, m.has_sensitive_data, m.reply_to_message_id,
                m.forwarded_from_message_id, m.forwarded_from_sender_id,
                (EXTRACT(EPOCH FROM m.created_at) * 1000000)::bigint AS created_us,
                (EXTRACT(EPOCH FROM m.edited_at) * 1000000)::bigint AS edited_us,
@@ -62,7 +63,7 @@ drogon::Task<std::vector<Message>> MessageRepository::findMessages(Common::ITran
 {
     auto& native = dynamic_cast<PostgresTransaction&>(transaction).native();
     const auto query = std::format(R"(
-        SELECT m.id, m.chat_id, m.sender_id, m.body, m.reply_to_message_id,
+        SELECT m.id, m.chat_id, m.sender_id, m.body, m.has_sensitive_data, m.reply_to_message_id,
                m.forwarded_from_message_id, m.forwarded_from_sender_id,
                (EXTRACT(EPOCH FROM m.created_at) * 1000000)::bigint AS created_us,
                (EXTRACT(EPOCH FROM m.edited_at) * 1000000)::bigint AS edited_us,
@@ -130,12 +131,13 @@ drogon::Task<Message> MessageRepository::insert(Common::ITransaction& transactio
         )
         INSERT INTO public.messages (
             chat_id, sender_id, body, reply_to_message_id, forwarded_from_message_id,
-            forwarded_from_sender_id, idempotency_key, created_at
+            forwarded_from_sender_id, idempotency_key, has_sensitive_data, created_at
         )
-        SELECT id, $2, $3, $4, $5, $6, $7, clock_timestamp() FROM target_chat
+        SELECT id, $2, $3, $4, $5, $6, $7, $8, clock_timestamp() FROM target_chat
         RETURNING id, (EXTRACT(EPOCH FROM created_at) * 1000000)::bigint AS created_us
     )", message.chatId, message.senderId, message.body, message.replyToMessageId,
-                     message.forwardedFromMessageId, message.forwardedFromSenderId, message.idempotencyKey);
+                     message.forwardedFromMessageId, message.forwardedFromSenderId, message.idempotencyKey,
+                     message.hasSensitiveData);
     if (rows.size() != 1) {
         throw std::runtime_error("Ожидалась одна строка сообщения");
     }
@@ -145,6 +147,7 @@ drogon::Task<Message> MessageRepository::insert(Common::ITransaction& transactio
         .chatId = message.chatId,
         .senderId = message.senderId,
         .body = message.body,
+        .hasSensitiveData = message.hasSensitiveData,
         .createdAt = timePointFromUnixMicroseconds(row["created_us"].as<std::int64_t>()),
         .editedAt = std::nullopt,
         .deletedAt = std::nullopt,

@@ -147,10 +147,10 @@ void WsHub::remove(UserId userId, ConnectionId connectionId)
     }
 }
 
-std::vector<drogon::WebSocketConnectionPtr> WsHub::collectRecipientConnections(
+std::vector<WsHub::RecipientConnection> WsHub::collectRecipientConnections(
     std::span<const UserId> memberIds, ConnectionId excludedConnection)
 {
-    std::vector<drogon::WebSocketConnectionPtr> result;
+    std::vector<RecipientConnection> result;
     const std::lock_guard lock(mutex_);
     const auto now = std::chrono::system_clock::now();
     for (const auto userId : memberIds) {
@@ -168,7 +168,7 @@ std::vector<drogon::WebSocketConnectionPtr> WsHub::collectRecipientConnections(
             }
             if (registered.active && registered.expiration->first > now &&
                 registered.id != excludedConnection && connection->connected()) {
-                result.push_back(std::move(connection));
+                result.push_back({userId, std::move(connection)});
             }
             return false;
         });

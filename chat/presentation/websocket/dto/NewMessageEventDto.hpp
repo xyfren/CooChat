@@ -35,6 +35,7 @@ struct NewMessageEventDto {
         UserId senderId;
         std::string_view type = "text";
         Content content;
+        std::optional<bool> hasSensitiveData; // включается только в событие для автора сообщения.
         std::string createdAt;
         bool isEdited;
         std::optional<ReplyTo> replyTo;
@@ -81,6 +82,7 @@ struct glz::meta<Coo::NewMessageEventDto::Message> {
         "senderId", glz::quoted_num<&Dto::senderId>,
         "type", &Dto::type,
         "content", &Dto::content,
+        "hasSensitiveData", &Dto::hasSensitiveData,
         "createdAt", &Dto::createdAt,
         "isEdited", &Dto::isEdited,
         "replyTo", &Dto::replyTo,

@@ -13,6 +13,7 @@ namespace {
 
 struct EventJsonOptions : glz::opts {
     bool escape_control_characters = true;
+    bool skip_null_members = true;
 };
 
 } // конец безымянного пространства имён
@@ -56,16 +57,19 @@ void WsRealtimeGateway::publishNewMessage(std::span<const UserId> memberIds, con
         dto.forwardedFrom = NewMessageEventDto::ForwardedFrom{*message.forwardedFromSenderId};
     }
 
-    const auto json = glz::write<EventJsonOptions{}>(NewMessageEventDto{.payload = {std::move(dto)}});
-    if (!json) {
+    NewMessageEventDto event{.payload = {std::move(dto)}};
+    const auto json = glz::write<EventJsonOptions{}>(event);
+    event.payload.message.hasSensitiveData = message.hasSensitiveData;
+    const auto authorJson = glz::write<EventJsonOptions{}>(event);
+    if (!json || !authorJson) {
         LOG_ERROR << "Не получилось сериализовать NEW_MESSAGE " << message.id;
         return;
     }
 
-    for (const auto& connection : connections) {
+    for (const auto& recipient : connections) {
         try {
-            if (connection->connected()) {
-                connection->send(*json);
+            if (recipient.connection->connected()) {
+                recipient.connection->send(recipient.userId == message.senderId ? *authorJson : *json);
             }
         } catch (...) {
             LOG_ERROR << "Не получилось доставить NEW_MESSAGE " << message.id;

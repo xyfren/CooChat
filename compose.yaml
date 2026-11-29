@@ -73,6 +73,7 @@ configs:
       \i /init/accounts/001_users.sql
       \i /init/accounts/002_auth.sql
       \i /init/chat/003_chat.sql
+      \i /init/chat/004_messages_sensitive_data.sql
 
 volumes:
   postgres_data:

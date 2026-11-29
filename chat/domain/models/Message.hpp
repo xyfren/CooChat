@@ -17,6 +17,8 @@ struct Message {
     ChatId chatId{};
     UserId senderId{};
     std::string body;
+    // Личная отметка отправителя; не раскрывается другим участникам чата.
+    bool hasSensitiveData = false;
     TimePoint createdAt{};
     std::optional<TimePoint> editedAt;
     std::optional<TimePoint> deletedAt;

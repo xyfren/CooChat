@@ -103,7 +103,7 @@ drogon::Task<std::expected<SendMessageResult, Error>> SendMessageUseCase::operat
             co_return std::unexpected(Error::InternalServerError);
         }
         co_await transaction->commit();
-        co_return SendMessageResult{saved->id, saved->createdAt, chat->id, chat->type};
+        co_return SendMessageResult{saved->id, saved->createdAt, chat->id, chat->type, saved->hasSensitiveData};
     }
 
     const auto chat = co_await resolveChat(*transaction, senderId, input);
@@ -115,6 +115,7 @@ drogon::Task<std::expected<SendMessageResult, Error>> SendMessageUseCase::operat
         .chatId = chat->id,
         .senderId = senderId,
         .body = input.body.value_or(std::string{}),
+        .hasSensitiveData = input.hasSensitiveData,
         .replyToMessageId = input.replyToMessageId,
         .forwardedFromMessageId = std::nullopt,
         .forwardedFromSenderId = std::nullopt,
@@ -141,7 +142,7 @@ drogon::Task<std::expected<SendMessageResult, Error>> SendMessageUseCase::operat
 
     const auto message = co_await messages_.insert(*transaction, draft);
     const auto memberIds = co_await chats_.findMemberIds(*transaction, chat->id);
-    const SendMessageResult result{message.id, message.createdAt, chat->id, chat->type};
+    const SendMessageResult result{message.id, message.createdAt, chat->id, chat->type, message.hasSensitiveData};
 
     co_await transaction->commit();
     transaction.reset();

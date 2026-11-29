@@ -22,6 +22,7 @@ struct SendMessageInput {
     std::optional<UserId> recipientId;
     std::optional<std::string> type;
     std::optional<std::string> body;
+    bool hasSensitiveData = false;
     std::optional<MessageId> replyToMessageId;
     std::optional<MessageId> forwardedFromMessageId;
 };
@@ -31,6 +32,7 @@ struct SendMessageResult {
     TimePoint createdAt;
     ChatId chatId;
     Chat::Type chatType;
+    bool hasSensitiveData;
 };
 
 class SendMessageUseCase {

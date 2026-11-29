@@ -19,6 +19,7 @@ drogon::Task<WsResponse> handleSendMessage(const SendMessageUseCase& sendMessage
         .chatId = message.chatId,
         .recipientId = message.recipientId,
         .type = std::move(message.type),
+        .hasSensitiveData = message.hasSensitiveData,
     };
     if (message.content) {
         input.body = std::move(message.content->body);
@@ -36,7 +37,7 @@ drogon::Task<WsResponse> handleSendMessage(const SendMessageUseCase& sendMessage
     }
 
     auto json = glz::write_json(SendMessageSuccessDto{
-        .message = {result->messageId, Common::formatApiTime(result->createdAt)},
+        .message = {result->messageId, Common::formatApiTime(result->createdAt), result->hasSensitiveData},
         .chat = {result->chatId, result->chatType == Chat::Type::Direct ? "direct" : "group"},
     });
     if (!json) {

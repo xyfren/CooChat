@@ -25,6 +25,7 @@ struct SendMessageDto {
     std::optional<UserId> recipientId;
     std::optional<std::string> type;
     std::optional<Content> content;
+    bool hasSensitiveData = false;
     std::optional<MessageReference> replyTo;
     std::optional<MessageReference> forwardedFrom;
 };
@@ -38,6 +39,7 @@ struct SendMessageSuccessDto {
     struct Message {
         MessageId id;
         std::string createdAt;
+        bool hasSensitiveData;
     };
 
     struct Chat {
@@ -69,9 +71,15 @@ struct glz::meta<Coo::SendMessageDto> {
         "recipientId", glz::quoted_num<&Dto::recipientId>,
         "type", &Dto::type,
         "content", &Dto::content,
+        "hasSensitiveData", &Dto::hasSensitiveData,
         "replyTo", &Dto::replyTo,
         "forwardedFrom", &Dto::forwardedFrom
     );
+
+    static constexpr bool requires_key(std::string_view key, bool nullable)
+    {
+        return key != "hasSensitiveData" && !nullable;
+    }
 };
 
 template<>
@@ -89,7 +97,8 @@ struct glz::meta<Coo::SendMessageSuccessDto::Message> {
     using Dto = Coo::SendMessageSuccessDto::Message;
     static constexpr auto value = glz::object(
         "id", glz::quoted_num<&Dto::id>,
-        "createdAt", &Dto::createdAt
+        "createdAt", &Dto::createdAt,
+        "hasSensitiveData", &Dto::hasSensitiveData
     );
 };
 
